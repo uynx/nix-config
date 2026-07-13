@@ -71,6 +71,70 @@ let
       fi
     done
   '';
+
+  update-brave-origin = pkgs.writers.writePython3Bin "update-brave-origin" { } ''
+    import os
+    import re
+    import subprocess
+    import urllib.request
+
+    base_url = "https://brave-browser-apt-release.s3.brave.com"
+    url = f"{base_url}/dists/stable/main/binary-arm64/Packages"
+    with urllib.request.urlopen(url) as r:
+        pkg_index = r.read().decode("utf-8")
+    m = re.search(r"Package: brave-origin\n.*?Version: ([\d.]+)",
+                  pkg_index, re.DOTALL)
+    latest = m.group(1)
+
+    nix_path = os.path.expanduser(
+        "~/nixos-config/hosts/uynx/brave-origin.nix"
+    )
+    with open(nix_path) as f:
+        content = f.read()
+    current = re.search(r'version = "([\d.]+)";', content).group(1)
+
+    print(f"Current: {current} | Latest: {latest}")
+    if current == latest:
+        print("Already up to date.")
+        exit(0)
+
+
+    def get_hash(arch):
+        dl_url = (f"{base_url}/pool/main/b/brave-origin/"
+                  f"brave-origin_{latest}_{arch}.deb")
+        print(f"Hashing {arch}...")
+        pf = subprocess.run(
+            ["nix-prefetch-url", dl_url],
+            capture_output=True, text=True, check=True
+        )
+        cmd = [
+            "nix", "hash", "convert",
+            "--hash-algo", "sha256", "--to", "sri",
+            pf.stdout.strip()
+        ]
+        conv = subprocess.run(
+            cmd, capture_output=True, text=True, check=True
+        )
+        return conv.stdout.strip()
+
+
+    arm_h = get_hash("arm64")
+    amd_h = get_hash("amd64")
+
+    content = re.sub(
+        r'version = "[^"]+";', f'version = "{latest}";', content
+    )
+    content = re.sub(
+        r'hash = if arch == "arm64" then "[^"]+"\s+else "[^"]+";',
+        f'hash = if arch == "arm64" then "{arm_h}"\n         else "{amd_h}";',
+        content,
+    )
+
+    with open(nix_path, "w") as f:
+        f.write(content)
+
+    print("Updated brave-origin.nix successfully!")
+  '';
 in
 {
   home = {
@@ -169,6 +233,7 @@ in
 
     monitor-hotplug
     workspace-switcher
+    update-brave-origin
   ];
 
   home.file = {
@@ -317,13 +382,13 @@ in
             if test (count $argv) -gt 0
                 set target $argv[1]
             end
-            sudo nixos-rebuild switch --flake ~/nixos-config#$target
+            sudo nixos-rebuild switch --flake ~/nixos-config#$target --impure
           '';
         };
       };
 
       shellAliases = {
-        update = "nix flake update --flake ~/nixos-config";
+        update = "update-brave-origin && nix flake update --flake ~/nixos-config";
 
         word = "libreoffice --writer";
         powerpoint = "libreoffice --impress";
