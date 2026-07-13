@@ -21,7 +21,7 @@
 
   boot = {
     loader = {
-      systemd-boot.enable = true;
+      systemd-boot.enable = false;
       efi.canTouchEfiVariables = false;
     };
     extraModprobeConfig = ''
@@ -30,7 +30,7 @@
   };
 
   networking = {
-    hostName = "uynx";
+    hostName = "MacBook-Pro";
     networkmanager.enable = true;
     networkmanager.wifi.backend = "iwd";
   };

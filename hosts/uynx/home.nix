@@ -2,6 +2,7 @@
   config,
   pkgs,
   lib,
+  pkgs-stable,
   ...
 }:
 
@@ -30,6 +31,7 @@ in
   };
 
   home.packages = with pkgs; [
+    hyprlandPlugins.hy3
     coreutils
     wget
     dust
@@ -77,12 +79,10 @@ in
     nixfmt
     statix
 
-    (texlive.combine {
-      inherit (texlive)
-        scheme-full
-        biber
-        ;
-    })
+    (pkgs-stable.texlive.withPackages (ps: with ps; [
+      scheme-full
+      biber
+    ]))
 
     melonds
     proton-pass-cli
