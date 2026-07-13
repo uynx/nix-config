@@ -8,6 +8,69 @@
 
 let
   gitKey = "~/.ssh/id_ed25519.pub";
+
+  workspace-switcher = pkgs.writeShellScriptBin "workspace-switcher" ''
+    KEY=$1
+    ACTION=''${2:-goto}
+    STATE_FILE="/tmp/hyprland_merged_workspaces"
+
+    # ponytail: check hardware status via DRM rather than compositor
+    HDMI_CONNECTED=$(grep -q "^connected$" /sys/class/drm/*-HDMI-A-1/status 2>/dev/null && echo "HDMI-A-1" || echo "")
+
+    if [ "$ACTION" = "sync" ]; then
+      if [ -z "$HDMI_CONNECTED" ]; then
+        # ponytail: single jq pass to get and merge workspaces 4,5,6 clients
+        if [ ! -f "$STATE_FILE" ]; then
+          CURRENT_WS=$(${pkgs.hyprland}/bin/hyprctl activeworkspace -j | ${pkgs.jq}/bin/jq -r '.id')
+          touch "$STATE_FILE"
+          ${pkgs.hyprland}/bin/hyprctl clients -j | ${pkgs.jq}/bin/jq -r '.[] | select(.workspace.id >= 4 and .workspace.id <= 6) | "\(.workspace.id):\(.address)"' | while IFS=: read -r ws addr; do
+            echo "$ws:$addr" >> "$STATE_FILE"
+            ${pkgs.hyprland}/bin/hyprctl dispatch movetoworkspacesilent "$((ws - 3)),address:$addr"
+          done
+          if [ "$CURRENT_WS" -ge 4 ] && [ "$CURRENT_WS" -le 6 ]; then
+            ${pkgs.hyprland}/bin/hyprctl dispatch workspace "$((CURRENT_WS - 3))"
+          fi
+        fi
+      else
+        for ws in 1 2 3; do
+          ${pkgs.hyprland}/bin/hyprctl dispatch moveworkspacetomonitor "$ws HDMI-A-1"
+        done
+        if [ -f "$STATE_FILE" ]; then
+          while IFS=: read -r orig_ws addr; do
+            ${pkgs.hyprland}/bin/hyprctl dispatch movetoworkspacesilent "$orig_ws,address:$addr"
+          done < "$STATE_FILE"
+          rm -f "$STATE_FILE"
+        fi
+      fi
+      exit 0
+    fi
+
+    # ponytail: offset base calculation rather than repeating routing cases
+    BASE=1
+    if [ -n "$HDMI_CONNECTED" ]; then
+      ACTIVE=$(${pkgs.hyprland}/bin/hyprctl monitors -j | ${pkgs.jq}/bin/jq -r '.[] | select(.focused == true) | .name')
+      [ "$ACTIVE" != "HDMI-A-1" ] && BASE=4
+    fi
+
+    case "$KEY" in
+      u) TARGET=$BASE ;;
+      i) TARGET=$((BASE + 1)) ;;
+      o) TARGET=$((BASE + 2)) ;;
+      *) exit 1 ;;
+    esac
+
+    [ "$ACTION" = "move" ] && DISPATCH="movetoworkspace" || DISPATCH="workspace"
+    ${pkgs.hyprland}/bin/hyprctl dispatch "$DISPATCH" "$TARGET"
+  '';
+
+  monitor-hotplug = pkgs.writeShellScriptBin "monitor-hotplug" ''
+    ${pkgs.systemd}/bin/udevadm monitor --subsystem=drm --udev | while read -r line; do
+      if echo "$line" | grep -q "change"; then
+        sleep 1.0
+        ${workspace-switcher}/bin/workspace-switcher "" "sync"
+      fi
+    done
+  '';
 in
 {
   home = {
@@ -32,6 +95,7 @@ in
 
   home.packages = with pkgs; [
     hyprlandPlugins.hy3
+    hyprpaper
     coreutils
     wget
     dust
@@ -94,12 +158,17 @@ in
     swi-prolog
 
     libreoffice
+    cava
+    socat
 
     tmux
     tmuxPlugins.sensible
     tmuxPlugins.vim-tmux-navigator
     tmuxPlugins.resurrect
     tmuxPlugins.continuum
+
+    monitor-hotplug
+    workspace-switcher
   ];
 
   home.file = {
@@ -114,6 +183,12 @@ in
     ".config/hypr/hyprland.conf".source =
       config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/hypr/hyprland.conf";
 
+    ".config/hypr/hyprpaper.conf".source =
+      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/hypr/hyprpaper.conf";
+
+    ".config/fuzzel/fuzzel.ini".source =
+      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/fuzzel/fuzzel.ini";
+
     ".config/waybar".source =
       config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/waybar";
 
@@ -125,6 +200,22 @@ in
 
     ".agents/AGENTS.md".source =
       config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/AGENTS.md";
+
+    ".config/cava/config".text = ''
+      [general]
+      bars = 16
+      framerate = 60
+
+      [input]
+      method = pipewire
+      source = auto
+
+      [output]
+      method = raw
+      raw_target = /dev/stdout
+      data_format = ascii
+      ascii_max_range = 7
+    '';
   };
 
   programs = {
