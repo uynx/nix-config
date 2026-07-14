@@ -56,9 +56,26 @@ let
   '';
 
   peggle = pkgs.writeShellScriptBin "peggle" ''
+    REG_FILE="/home/uynx/.local/share/steam-asahi/home/.local/share/Steam/steamapps/compatdata/3540/pfx/user.reg"
+    RESOLUTION=$(${H} monitors -j | ${J} -r 'if any(.name == "HDMI-A-1") then .[] | select(.name == "HDMI-A-1") else .[] | select(.focused) end | "\(((.width / .scale) - .reserved[0] - .reserved[2] - 12) | floor)x\(((.height / .scale) - .reserved[1] - .reserved[3] - 12) | floor)"')
+    if [ -f "$REG_FILE" ]; then
+      sed -i -E "s/\"Default\"=\"[0-9]+x[0-9]+\"/\"Default\"=\"''$RESOLUTION\"/g" "$REG_FILE"
+      sed -i -E "s/\"Peggle\"=\"[0-9]+x[0-9]+\"/\"Peggle\"=\"''$RESOLUTION\"/g" "$REG_FILE"
+    fi
     exec ${pkgs.distrobox}/bin/distrobox enter steam-asahi -- \
       env FEX_X87REDUCEDPRECISION=1 \
       steam -silent -applaunch 3540
+  '';
+
+  steam = pkgs.writeShellScriptBin "steam" ''
+    RESOLUTION=$(${H} monitors -j | ${J} -r 'if any(.name == "HDMI-A-1") then .[] | select(.name == "HDMI-A-1") else .[] | select(.focused) end | "\(((.width / .scale) - .reserved[0] - .reserved[2] - 12) | floor)x\(((.height / .scale) - .reserved[1] - .reserved[3] - 12) | floor)"')
+    for reg in /home/uynx/.local/share/steam-asahi/home/.local/share/Steam/steamapps/compatdata/*/pfx/user.reg; do
+      if [ -f "$reg" ]; then
+        sed -i -E "s/\"Default\"=\"[0-9]+x[0-9]+\"/\"Default\"=\"''$RESOLUTION\"/g" "$reg"
+        sed -i -E "s/\"Peggle\"=\"[0-9]+x[0-9]+\"/\"Peggle\"=\"''$RESOLUTION\"/g" "$reg"
+      fi
+    done
+    exec ${pkgs.distrobox}/bin/distrobox enter steam-asahi -- steam "$@"
   '';
 
   update-brave-origin = pkgs.writers.writePython3Bin "update-brave-origin" { } ''
@@ -199,6 +216,7 @@ in
       tmuxPlugins.continuum
       monitor-hotplug
       peggle
+      steam
       workspace-switcher
       update-brave-origin
       obs-studio
@@ -276,7 +294,7 @@ in
     steam = {
       name = "Steam";
       genericName = "Games Store";
-      exec = "${pkgs.distrobox}/bin/distrobox enter steam-asahi -- steam";
+      exec = "steam";
       icon = "steam";
       terminal = false;
       categories = [ "Network" "FileTransfer" "Game" ];
