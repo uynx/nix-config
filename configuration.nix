@@ -73,6 +73,7 @@
       "video"
       "audio"
       "docker"
+      "kvm"
     ];
     shell = pkgs.fish;
   };
@@ -123,5 +124,5 @@
     julia-mono
   ];
   console.useXkbConfig = true;
-  system.stateVersion = "25.11";
+  system.stateVersion = "26.05";
 }

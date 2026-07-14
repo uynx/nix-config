@@ -55,26 +55,52 @@ let
     done
   '';
 
+  peggle = pkgs.writeShellScriptBin "peggle" ''
+    exec ${pkgs.distrobox}/bin/distrobox enter steam-asahi -- \
+      env FEX_X87REDUCEDPRECISION=1 \
+      steam -silent -applaunch 3540
+  '';
+
   update-brave-origin = pkgs.writers.writePython3Bin "update-brave-origin" { } ''
-    import os, re, subprocess, urllib.request
+    import os
+    import re
+    import subprocess
+    import urllib.request
+
     base = "https://brave-browser-apt-release.s3.brave.com"
-    idx = urllib.request.urlopen(f"{base}/dists/stable/main/binary-arm64/Packages").read().decode()
-    latest = re.search(r"Package: brave-origin\n.*?Version: ([\d.]+)", idx, re.DOTALL).group(1)
+    url = f"{base}/dists/stable/main/binary-arm64/Packages"
+    idx = urllib.request.urlopen(url).read().decode()
+    pat = r"Package: brave-origin\n.*?Version: ([\d.]+)"
+    latest = re.search(pat, idx, re.DOTALL).group(1)
     path = os.path.expanduser("~/nixos-config/hosts/uynx/brave-origin.nix")
     text = open(path).read()
     cur = re.search(r'version = "([\d.]+)";', text).group(1)
     print(f"Current: {cur} | Latest: {latest}")
     if cur == latest:
-        print("Already up to date."); raise SystemExit(0)
+        print("Already up to date.")
+        raise SystemExit(0)
+
 
     def h(arch):
-        url = f"{base}/pool/main/b/brave-origin/brave-origin_{latest}_{arch}.deb"
+        url = (
+            f"{base}/pool/main/b/brave-origin/"
+            f"brave-origin_{latest}_{arch}.deb"
+        )
         print(f"Hashing {arch}...")
-        pf = subprocess.run(["nix-prefetch-url", url], capture_output=True, text=True, check=True)
+        cmd = ["nix-prefetch-url", url]
+        pf = subprocess.run(
+            cmd, capture_output=True, text=True, check=True
+        )
+        cmd_convert = [
+            "nix", "hash", "convert",
+            "--hash-algo", "sha256",
+            "--to", "sri",
+            pf.stdout.strip()
+        ]
         return subprocess.run(
-            ["nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", pf.stdout.strip()],
-            capture_output=True, text=True, check=True,
+            cmd_convert, capture_output=True, text=True, check=True
         ).stdout.strip()
+
 
     arm, amd = h("arm64"), h("amd64")
     text = re.sub(r'version = "[^"]+";', f'version = "{latest}";', text)
@@ -93,7 +119,7 @@ in
   home = {
     username = "uynx";
     homeDirectory = home;
-    stateVersion = "25.11";
+    stateVersion = "26.05";
     sessionVariables = {
       EDITOR = "nvim";
       VISUAL = "nvim";
@@ -129,9 +155,13 @@ in
       tree-sitter
       nodejs
       rustc
-      (python3.withPackages (ps: with ps; [ pip setuptools ]))
+      (python3.withPackages (
+        ps: with ps; [
+          pip
+          setuptools
+        ]
+      ))
       gnumake
-      ast-grep
       lua5_1
       luarocks
       julia-bin
@@ -145,12 +175,18 @@ in
       nil
       nixfmt
       statix
-      (pkgs-stable.texlive.withPackages (ps: with ps; [ scheme-full biber ]))
+      (pkgs-stable.texlive.withPackages (
+        ps: with ps; [
+          scheme-full
+          biber
+        ]
+      ))
       proton-vpn
       proton-pass-cli
       qbittorrent
       wireshark
       dive
+      distrobox
       swi-prolog
       libreoffice
       cava
@@ -161,8 +197,11 @@ in
       tmuxPlugins.resurrect
       tmuxPlugins.continuum
       monitor-hotplug
+      peggle
       workspace-switcher
       update-brave-origin
+      obs
+      discord
     ];
     file = {
       ".config/nvim".source = config.lib.file.mkOutOfStoreSymlink "${home}/dotfiles/nvim";
@@ -209,7 +248,11 @@ in
       fi
     '';
     activation.createRequiredDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      mkdir -p "${home}/ai_memory/concepts" "${home}/ai_memory/journal" "${home}/dotfiles" "${home}/nixos-config"
+      mkdir -p \
+        "${home}/ai_memory/concepts" \
+        "${home}/ai_memory/journal" \
+        "${home}/dotfiles" \
+        "${home}/nixos-config"
     '';
   };
 

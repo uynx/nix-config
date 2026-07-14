@@ -1,0 +1,18 @@
+FROM quay.io/fedora/fedora-minimal:44
+
+RUN dnf install -y "dnf5-command(copr)" && \
+    dnf copr enable -y @asahi/fedora-remix-scripts && \
+    dnf copr enable -y @asahi/steam && \
+    dnf install -y \
+      asahi-platform-metapackage-fex \
+      steam \
+      pulseaudio-utils \
+      xorg-x11-server-Xwayland && \
+    dnf clean all && \
+    rm -rf /var/cache/dnf/* /tmp/* /var/tmp/*
+
+# The Asahi Steam wrapper's Qt bootstrap splash is oversized on this desktop.
+# Steam itself remains unchanged; only the wrapper's transient splash is disabled.
+RUN sed -i 's/^show_splash = True/show_splash = False/' /usr/bin/steam
+
+CMD ["/bin/bash"]
