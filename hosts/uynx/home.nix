@@ -93,7 +93,9 @@ let
     CONTAINER=steam-asahi
     LABEL=io.uynx.steam-asahi.config
 
-    if [ ! -f "$SOURCE/Containerfile" ] || [ ! -f "$SOURCE/distrobox.ini" ]; then
+    if [ ! -f "$SOURCE/Containerfile" ] \
+      || [ ! -f "$SOURCE/distrobox.ini" ] \
+      || [ ! -f "$SOURCE/steam-guest-tune" ]; then
       ${pkgs.libnotify}/bin/notify-send \
         "Steam setup unavailable" \
         "Missing the versioned steam-asahi container files."
@@ -103,6 +105,7 @@ let
     CONFIG_HASH=$(
       ${pkgs.coreutils}/bin/sha256sum \
         "$SOURCE/Containerfile" "$SOURCE/distrobox.ini" \
+        "$SOURCE/steam-guest-tune" \
         | ${pkgs.coreutils}/bin/sha256sum \
         | ${pkgs.coreutils}/bin/cut -d' ' -f1
     )
@@ -197,7 +200,6 @@ let
             '\t\t\t}\n\t\t}\n\t}\n}\n'
         )
 
-
     def block_for_key(source, key, low=0, high=None):
         if high is None:
             high = len(source)
@@ -226,7 +228,6 @@ let
                 if depth == 0:
                     return opening, pos
         return None
-
 
     region = (0, len(text))
     for key in ("InstallConfigStore", "Software", "Valve", "Steam"):
@@ -294,7 +295,7 @@ let
     REMOTE="$STEAM_HOME/root/ubuntu12_32/steam-runtime/amd64/usr/bin/steam-runtime-steam-remote"
     [ -p "$STEAM_HOME/steam.pipe" ] && [ -x "$REMOTE" ]
 
-    exec ${pkgs.distrobox}/bin/distrobox enter steam-asahi -- \
+    exec ${pkgs.distrobox}/bin/distrobox enter --no-workdir steam-asahi -- \
       /usr/bin/muvm -- FEXBash -c "$REMOTE $URL"
   '';
 
@@ -304,6 +305,7 @@ let
     APP_ID=''${1:-}
     ${steam-asahi-bootstrap}/bin/steam-asahi-bootstrap
     ${steam-compat-config}/bin/steam-compat-config 32440 proton_10
+    ${steam-compat-config}/bin/steam-compat-config 990080 proton_10
 
     STEAM_BIN=/opt/fex-steam/steam-launcher/bin_steam.sh
 
@@ -315,9 +317,15 @@ let
       STEAM_ARGS="$STEAM_ARGS -silent -applaunch $APP_ID"
     fi
 
-    exec ${pkgs.distrobox}/bin/distrobox enter steam-asahi -- \
-      /usr/bin/muvm --gpu-mode=venus -- FEXBash -c \
-      "$STEAM_BIN $STEAM_ARGS"
+    set -- /usr/bin/muvm --gpu-mode=venus
+    if [ "$APP_ID" = 990080 ]; then
+      # memory headroom on this 16 GiB host.
+      set -- "$@" --vram=4096
+    fi
+    set -- "$@" --execute-pre=/usr/local/libexec/steam-guest-tune -- \
+      FEXBash -c "$STEAM_BIN $STEAM_ARGS"
+
+    exec ${pkgs.distrobox}/bin/distrobox enter --no-workdir steam-asahi -- "$@"
   '';
 
   # One reproducible Steam VM: Venus fixes DXVK black screens on the native DRM
@@ -438,7 +446,7 @@ let
     trap cleanup_launch EXIT
 
     case "$APP_ID" in
-      32440)
+      32440 | 990080)
         ${steam-compat-config}/bin/steam-compat-config "$APP_ID" proton_10
         ;;
     esac
@@ -637,7 +645,6 @@ let
         print("Already up to date.")
         raise SystemExit(0)
 
-
     def h(arch):
         url = (
             f"{base}/pool/main/b/brave-origin/"
@@ -657,7 +664,6 @@ let
         return subprocess.run(
             cmd_convert, capture_output=True, text=True, check=True
         ).stdout.strip()
-
 
     arm, amd = h("arm64"), h("amd64")
     text = re.sub(r'version = "[^"]+";', f'version = "{latest}";', text)
