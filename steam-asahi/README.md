@@ -39,7 +39,8 @@ Every Steam session starts through the same versioned launcher with:
 
 - `muvm --gpu-mode=venus`, which avoids the native-DRM DXVK black screen;
 - `-cef-disable-gpu`, which avoids the Steam web helper GPU crash loop;
-- one persistent Steam VM, avoiding the Fedora wrapper's close/reopen loop;
+- one explicitly managed Steam VM, avoiding the Fedora wrapper's close/reopen
+  loop;
 - a Hyprland fullscreen rule for every `steam_app_<id>` window;
 - launch-time monitor geometry from Hyprland: HDMI when connected, otherwise
   the focused laptop display, using exact logical width and height with no
@@ -47,15 +48,30 @@ Every Steam session starts through the same versioned launcher with:
 
 Pressing `Alt+Space` regenerates desktop entries from installed Steam manifests
 before opening Fuzzel. Newly installed games therefore appear automatically,
-and every generated entry routes through the shared launcher.
+and every generated entry routes through the shared launcher. Home Manager also
+regenerates them during every `reb`, so preserved manifests restore Fuzzel game
+entries without first opening Steam. Selecting Steam
+focuses its existing window or starts a normal Venus client. Selecting a game
+focuses its existing window, forwards through an open client, or starts a
+hidden Venus session when Steam is closed. A watcher true-fullscreens each new
+game. After the last game closes, headless Steam stops automatically; a Steam
+window or another running game keeps the container alive.
+
+Pressing `Alt+Q` on Steam stops the entire dedicated container, including
+Steam, FEX, and muvm. On a game, it preserves Steam when a Steam window or
+another game exists; otherwise it stops the headless container. On other
+windows it retains normal close behavior.
 
 Legacy settings are intentionally scoped instead of being forced on unknown
 games:
 
-- Peggle Nights (3540): exact-size Wine virtual desktop, windowed game mode,
-  and Wine custom cursors disabled so pointer coordinates remain 1:1.
+- Peggle Nights (3540): exact-size Wine virtual desktop, game `ScreenMode=1`,
+  and Wine custom cursors disabled so pointer coordinates remain 1:1. Game
+  watcher compositor-fullscreens that desktop too, leaving no windowed layer.
 - LEGO Star Wars: The Complete Saga (32440): exact monitor dimensions written
-  to `pcconfig.txt`; the working Steam compatibility mapping is Proton 10.
+  to `pcconfig.txt`; the launcher enforces the working Proton 10 compatibility
+  mapping before Steam starts. Experimental and Proton 11 render menus but not
+  the 3D scene on this Asahi/Venus stack.
 
 Modern or unknown games receive only the safe common defaults. Add a per-game
 exception to the `case` logic in `hosts/uynx/home.nix` only after proving that

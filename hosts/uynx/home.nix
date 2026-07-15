@@ -80,6 +80,8 @@ let
       test -e /usr/lib64/dri/asahi_dri.so
     ${pkgs.distrobox}/bin/distrobox enter "$CONTAINER" -- \
       test -e /usr/lib64/libvulkan_asahi.so
+    ${pkgs.distrobox}/bin/distrobox enter "$CONTAINER" -- \
+      test -x /opt/fex-steam/steam-launcher/bin_steam.sh
     printf '%s\n' "Steam Asahi container checks passed."
   '';
 
@@ -150,36 +152,160 @@ let
       mesa-vulkan-drivers-26.1.4-1.fc44.aarch64 \
       steam-0-14.fc44.noarch \
       xorg-x11-server-Xwayland-24.1.13-1.fc44.aarch64 >/dev/null
+    ${pkgs.distrobox}/bin/distrobox enter "$CONTAINER" -- \
+      test -x /opt/fex-steam/steam-launcher/bin_steam.sh
   '';
 
-  # One reproducible Steam VM: Venus fixes DXVK black screens on the native DRM
-  # path, while software CEF prevents steamwebhelper's GPU process crash loop.
-  steam-asahi = pkgs.writeShellScriptBin "steam-asahi" ''
+  # Steam, FEX, and muvm all live inside this dedicated container. Stopping the
+  # container is the one reliable process boundary: it cannot leave a second
+  # Steam client, FEX process, or Venus VM behind.
+  steam-asahi-stop = pkgs.writeShellScriptBin "steam-asahi-stop" ''
+    set -eu
+
+    CONTAINER=steam-asahi
+    if [ "$(${pkgs.docker}/bin/docker container inspect \
+      --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)" = true ]; then
+      ${pkgs.docker}/bin/docker container stop --time 5 "$CONTAINER" >/dev/null
+    fi
+
+    # These sockets are runtime-only. Removing them after a full container stop
+    # prevents an interrupted muvm session from blocking the next clean launch.
+    rm -rf \
+      "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/krun" \
+      "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/muvm.lock"
+  '';
+
+  steam-compat-config = pkgs.writers.writePython3Bin "steam-compat-config" { } ''
+    import re
+    import sys
+    from pathlib import Path
+
+    config = Path(
+        "/home/uynx/.local/share/steam-asahi/home/"
+        ".local/share/Steam/config/config.vdf"
+    )
+    app_id, tool = sys.argv[1:3]
+    if config.is_file():
+        text = config.read_text()
+    else:
+        config.parent.mkdir(parents=True, exist_ok=True)
+        text = (
+            '"InstallConfigStore"\n{\n'
+            '\t"Software"\n\t{\n'
+            '\t\t"Valve"\n\t\t{\n'
+            '\t\t\t"Steam"\n\t\t\t{\n'
+            '\t\t\t}\n\t\t}\n\t}\n}\n'
+        )
+
+
+    def block_for_key(source, key, low=0, high=None):
+        if high is None:
+            high = len(source)
+        match = re.search(r'"' + re.escape(key) + r'"\s*\{', source[low:high])
+        if not match:
+            return None
+        opening = low + match.end() - 1
+        depth = 0
+        quoted = False
+        escaped = False
+        for pos in range(opening, high):
+            char = source[pos]
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    quoted = False
+            elif char == '"':
+                quoted = True
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return opening, pos
+        return None
+
+
+    region = (0, len(text))
+    for key in ("InstallConfigStore", "Software", "Valve", "Steam"):
+        found = block_for_key(text, key, region[0], region[1])
+        if found is None:
+            raise SystemExit(0)
+        region = found
+
+    mapping = block_for_key(text, "CompatToolMapping", region[0], region[1])
+    entry = (
+        f'\n\t\t\t\t\t"{app_id}"\n'
+        "\t\t\t\t\t{\n"
+        f'\t\t\t\t\t\t"name"\t\t"{tool}"\n'
+        '\t\t\t\t\t\t"config"\t\t""\n'
+        '\t\t\t\t\t\t"priority"\t\t"250"\n'
+        "\t\t\t\t\t}\n\t\t\t\t"
+    )
+    if mapping is None:
+        insertion = (
+            '\n\t\t\t\t"CompatToolMapping"\n'
+            "\t\t\t\t{" + entry + "}\n\t\t\t"
+        )
+        text = text[:region[1]] + insertion + text[region[1]:]
+    else:
+        app = block_for_key(text, app_id, mapping[0], mapping[1])
+        if app is None:
+            text = text[:mapping[0] + 1] + entry + text[mapping[0] + 1:]
+        else:
+            body = text[app[0]:app[1]]
+            updated, count = re.subn(
+                r'("name"\s*")[^"]*(")',
+                rf'\g<1>{tool}\g<2>',
+                body,
+                count=1,
+            )
+            if count == 0:
+                updated = body[:1] + f'\n\t"name"\t\t"{tool}"' + body[1:]
+            text = text[:app[0]] + updated + text[app[1]:]
+
+    temporary = config.with_suffix(".vdf.tmp")
+    if not config.is_file() or config.read_text() != text:
+        temporary.write_text(text)
+        temporary.replace(config)
+  '';
+
+  # Forward commands through Steam's FIFO from a short-lived 4 KiB FEX guest.
+  # This touches neither the running Steam process nor its owning Venus VM.
+  steam-asahi-remote = pkgs.writeShellScriptBin "steam-asahi-remote" ''
+    set -eu
+
+    TARGET=$1
+    case "$TARGET" in
+      ui)
+        URL=steam://open/main
+        ;;
+      *[!0-9]*|"")
+        exit 2
+        ;;
+      *)
+        URL=steam://rungameid/$TARGET
+        ;;
+    esac
+
+    STEAM_HOME=/home/uynx/.local/share/steam-asahi/home/.steam
+    REMOTE="$STEAM_HOME/root/ubuntu12_32/steam-runtime/amd64/usr/bin/steam-runtime-steam-remote"
+    [ -p "$STEAM_HOME/steam.pipe" ] && [ -x "$REMOTE" ]
+
+    exec ${pkgs.distrobox}/bin/distrobox enter steam-asahi -- \
+      /usr/bin/muvm -- FEXBash -c "$REMOTE $URL"
+  '';
+
+  steam-asahi-run = pkgs.writeShellScriptBin "steam-asahi-run" ''
     set -eu
 
     APP_ID=''${1:-}
-    STEAM_ADDRESS=$(${H} clients -j 2>/dev/null | ${J} -r '
-      [.[] | select(((.class // "") | ascii_downcase) == "steam") | .address][0] // empty
-    ' 2>/dev/null || true)
-    if [ -n "$STEAM_ADDRESS" ]; then
-      ${H} dispatch focuswindow "address:$STEAM_ADDRESS" >/dev/null 2>&1 || true
-      if [ -n "$APP_ID" ]; then
-        ${pkgs.libnotify}/bin/notify-send \
-          "Steam is already open" \
-          "Launch app $APP_ID from the existing Steam window."
-      fi
-      exit 0
-    fi
-
     ${steam-asahi-bootstrap}/bin/steam-asahi-bootstrap
+    ${steam-compat-config}/bin/steam-compat-config 32440 proton_10
 
-    STEAM_BIN=/home/uynx/.local/share/steam-asahi/home/.local/share/fex-steam/steam-launcher/bin_steam.sh
-    if [ ! -x "$STEAM_BIN" ]; then
-      ${pkgs.libnotify}/bin/notify-send \
-        "Steam setup incomplete" \
-        "Fedora's FEX Steam launcher is missing from the container home."
-      exit 1
-    fi
+    STEAM_BIN=/opt/fex-steam/steam-launcher/bin_steam.sh
 
     STEAM_ARGS=-cef-disable-gpu
     if [ -n "$APP_ID" ]; then
@@ -194,11 +320,129 @@ let
       "$STEAM_BIN $STEAM_ARGS"
   '';
 
+  # One reproducible Steam VM: Venus fixes DXVK black screens on the native DRM
+  # path, while software CEF prevents steamwebhelper's GPU process crash loop.
+  steam-asahi = pkgs.writeShellScriptBin "steam-asahi" ''
+    set -eu
+
+    STEAM_ADDRESS=$(${H} clients -j 2>/dev/null | ${J} -r '
+      [.[] | select(((.class // "") | ascii_downcase) == "steam") | .address][0] // empty
+    ' 2>/dev/null || true)
+    if [ -n "$STEAM_ADDRESS" ]; then
+      exec ${H} dispatch focuswindow "address:$STEAM_ADDRESS"
+    fi
+
+    if [ "$(${pkgs.docker}/bin/docker container inspect \
+      --format '{{.State.Running}}' steam-asahi 2>/dev/null || true)" = true ] && \
+       [ -p /home/uynx/.local/share/steam-asahi/home/.steam/steam.pipe ]; then
+      ${steam-asahi-remote}/bin/steam-asahi-remote ui || true
+      for _ in $(${pkgs.coreutils}/bin/seq 1 50); do
+        STEAM_ADDRESS=$(${H} clients -j 2>/dev/null | ${J} -r '
+          [.[] | select(((.class // "") | ascii_downcase) == "steam") | .address][0] // empty
+        ' 2>/dev/null || true)
+        if [ -n "$STEAM_ADDRESS" ]; then
+          exec ${H} dispatch focuswindow "address:$STEAM_ADDRESS"
+        fi
+        sleep 0.1
+      done
+      exit 0
+    fi
+
+    ${steam-asahi-stop}/bin/steam-asahi-stop
+    exec ${steam-asahi-run}/bin/steam-asahi-run "$@"
+  '';
+
+  steam-game-watch = pkgs.writeShellScriptBin "steam-game-watch" ''
+    set -u
+
+    APP_ID=$1
+    LOCK=$2
+    CLASS=steam_app_$APP_ID
+    cleanup() { rm -rf "$LOCK"; }
+    trap cleanup EXIT
+    printf '%s\n' "$$" >"$LOCK/pid"
+
+    ADDRESS=
+    for _ in $(${pkgs.coreutils}/bin/seq 1 600); do
+      ADDRESS=$(${H} clients -j 2>/dev/null | ${J} -r --arg class "$CLASS" '
+        [.[] | select(((.class // "") | ascii_downcase) == $class) | .address][0] // empty
+      ' 2>/dev/null || true)
+      [ -n "$ADDRESS" ] && break
+      sleep 0.5
+    done
+
+    if [ -z "$ADDRESS" ]; then
+      WINDOWS=$(${H} clients -j 2>/dev/null | ${J} -r '
+        any(.[]; ((.class // "") | ascii_downcase) == "steam" or
+                 ((.class // "") | test("^steam_app_[0-9]+$")))
+      ' 2>/dev/null || echo true)
+      [ "$WINDOWS" = true ] || ${steam-asahi-stop}/bin/steam-asahi-stop
+      exit 0
+    fi
+
+    ${H} dispatch focuswindow "address:$ADDRESS" >/dev/null 2>&1 || true
+    FULLSCREEN=$(${H} clients -j 2>/dev/null | ${J} -r --arg address "$ADDRESS" '
+      [.[] | select(.address == $address) | .fullscreen][0] // 0
+    ' 2>/dev/null || echo 0)
+    if [ "$FULLSCREEN" = 0 ]; then
+      ${H} dispatch fullscreen 0 >/dev/null 2>&1 || true
+    fi
+
+    while ${H} clients -j 2>/dev/null | ${J} -e --arg class "$CLASS" '
+      any(.[]; ((.class // "") | ascii_downcase) == $class)
+    ' >/dev/null 2>&1; do
+      sleep 0.5
+    done
+    sleep 1
+
+    WINDOWS=$(${H} clients -j 2>/dev/null | ${J} -r '
+      any(.[]; ((.class // "") | ascii_downcase) == "steam" or
+               ((.class // "") | test("^steam_app_[0-9]+$")))
+    ' 2>/dev/null || echo true)
+    [ "$WINDOWS" = true ] || ${steam-asahi-stop}/bin/steam-asahi-stop
+  '';
+
   # Match Wine's virtual desktop to the target monitor's exact logical size.
   steam-launch = pkgs.writeShellScriptBin "steam-launch" ''
     set -eu
 
     APP_ID=$1
+    case "$APP_ID" in
+      *[!0-9]*|"") exit 2 ;;
+    esac
+
+    CLASS=steam_app_$APP_ID
+    GAME_ADDRESS=$(${H} clients -j 2>/dev/null | ${J} -r --arg class "$CLASS" '
+      [.[] | select(((.class // "") | ascii_downcase) == $class) | .address][0] // empty
+    ' 2>/dev/null || true)
+    if [ -n "$GAME_ADDRESS" ]; then
+      exec ${H} dispatch focuswindow "address:$GAME_ADDRESS"
+    fi
+
+    LOCK="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/steam-asahi-launch-$APP_ID"
+    if ! mkdir "$LOCK" 2>/dev/null; then
+      WATCH_PID=$(cat "$LOCK/pid" 2>/dev/null || true)
+      if [ -n "$WATCH_PID" ] && kill -0 "$WATCH_PID" 2>/dev/null; then
+        ${pkgs.libnotify}/bin/notify-send \
+          "Steam game is already launching" \
+          "Waiting for app $APP_ID."
+        exit 0
+      fi
+      rm -rf "$LOCK"
+      mkdir "$LOCK"
+    fi
+    WATCH_STARTED=0
+    cleanup_launch() {
+      [ "$WATCH_STARTED" = 1 ] || rm -rf "$LOCK"
+    }
+    trap cleanup_launch EXIT
+
+    case "$APP_ID" in
+      32440)
+        ${steam-compat-config}/bin/steam-compat-config "$APP_ID" proton_10
+        ;;
+    esac
+
     if ! RESOLUTION=$(${H} monitors -j 2>/dev/null | ${J} -er '
       (if any(.name == "HDMI-A-1") then .[] | select(.name == "HDMI-A-1") else .[] | select(.focused) end)
       | select(.width > 0 and .height > 0 and .scale > 0)
@@ -237,7 +481,7 @@ let
           "$STAMP" "$STAMP" "$RESOLUTION" "$RESOLUTION" >>"$REG_FILE"
       fi
       sed -i -E \
-        -e 's/"ScreenMode"=dword:[0-9a-fA-F]+/"ScreenMode"=dword:00000000/' \
+        -e 's/"ScreenMode"=dword:[0-9a-fA-F]+/"ScreenMode"=dword:00000001/' \
         -e 's/"CustomCursors"=dword:[0-9a-fA-F]+/"CustomCursors"=dword:00000000/' \
         "$REG_FILE"
     fi
@@ -261,18 +505,63 @@ let
       chmod u-w "$PC_CONFIG"
     fi
 
-    # Fedora Asahi's Steam wrapper starts a new muvm on every invocation.
-    # Starting it while Steam is open makes the existing client close/reopen.
-    if ${H} clients -j 2>/dev/null | ${J} -e '
-      any(.[]; ((.class // "") | ascii_downcase) == "steam")
-    ' >/dev/null 2>&1; then
-      ${pkgs.libnotify}/bin/notify-send \
-        "Steam game prepared" \
-        "Resolution updated. Launch app ''$APP_ID from the open Steam window."
-      exit 0
+    ${pkgs.util-linux}/bin/setsid \
+      ${steam-game-watch}/bin/steam-game-watch "$APP_ID" "$LOCK" \
+      >/dev/null 2>&1 &
+    WATCH_STARTED=1
+
+    CONTAINER_RUNNING=$(${pkgs.docker}/bin/docker container inspect \
+      --format '{{.State.Running}}' steam-asahi 2>/dev/null || true)
+    if [ "$CONTAINER_RUNNING" = true ]; then
+      for _ in $(${pkgs.coreutils}/bin/seq 1 100); do
+        [ -p /home/uynx/.local/share/steam-asahi/home/.steam/steam.pipe ] && break
+        sleep 0.1
+      done
+      if [ -p /home/uynx/.local/share/steam-asahi/home/.steam/steam.pipe ]; then
+        ${steam-asahi-remote}/bin/steam-asahi-remote "$APP_ID"
+        exit 0
+      fi
+
+      STEAM_ADDRESS=$(${H} clients -j 2>/dev/null | ${J} -r '
+        [.[] | select(((.class // "") | ascii_downcase) == "steam") | .address][0] // empty
+      ' 2>/dev/null || true)
+      if [ -n "$STEAM_ADDRESS" ]; then
+        ${pkgs.libnotify}/bin/notify-send \
+          "Steam game not launched" \
+          "Steam is still starting; try again in a moment."
+        exit 1
+      fi
+      ${steam-asahi-stop}/bin/steam-asahi-stop
     fi
 
-    exec ${steam-asahi}/bin/steam-asahi "$APP_ID"
+    exec ${steam-asahi-run}/bin/steam-asahi-run "$APP_ID"
+  '';
+
+  hypr-close-active = pkgs.writeShellScriptBin "hypr-close-active" ''
+    set -eu
+
+    ACTIVE=$(${H} activewindow -j 2>/dev/null || echo '{}')
+    CLASS=$(printf '%s' "$ACTIVE" | ${J} -r '.class // ""' 2>/dev/null || true)
+    ADDRESS=$(printf '%s' "$ACTIVE" | ${J} -r '.address // ""' 2>/dev/null || true)
+    case "$CLASS" in
+      steam|Steam)
+        exec ${steam-asahi-stop}/bin/steam-asahi-stop
+        ;;
+      steam_app_[0-9]*)
+        KEEP_STEAM=$(${H} clients -j 2>/dev/null | ${J} -r --arg address "$ADDRESS" '
+          any(.[]; (.address != $address) and
+                   (((.class // "") | ascii_downcase) == "steam" or
+                    ((.class // "") | test("^steam_app_[0-9]+$"))))
+        ' 2>/dev/null || echo true)
+        if [ "$KEEP_STEAM" = true ]; then
+          exec ${H} dispatch closewindow "address:$ADDRESS"
+        fi
+        exec ${steam-asahi-stop}/bin/steam-asahi-stop
+        ;;
+      *)
+        exec ${H} dispatch closewindow active
+        ;;
+    esac
   '';
 
   steam-game-entries = pkgs.writeShellScriptBin "steam-game-entries" ''
@@ -299,6 +588,11 @@ let
       NAME=$(sed -n 's/.*"name"[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST" | head -n 1)
       OWNER=$(sed -n 's/.*"LastOwner"[[:space:]]*"\([0-9]*\)".*/\1/p' "$MANIFEST" | head -n 1)
       [ -n "$APP_ID" ] && [ -n "$NAME" ] && [ "$OWNER" != 0 ] || continue
+      case "$NAME" in
+        Proton\ *|Steam\ Linux\ Runtime*|Steamworks\ Common\ Redistributables)
+          continue
+          ;;
+      esac
 
       printf '%s\n' \
         '[Desktop Entry]' \
@@ -322,10 +616,6 @@ let
   steam-fuzzel = pkgs.writeShellScriptBin "steam-fuzzel" ''
     ${steam-game-entries}/bin/steam-game-entries
     exec ${pkgs.fuzzel}/bin/fuzzel "$@"
-  '';
-
-  peggle = pkgs.writeShellScriptBin "peggle" ''
-    exec ${steam-launch}/bin/steam-launch 3540
   '';
 
   update-brave-origin = pkgs.writers.writePython3Bin "update-brave-origin" { } ''
@@ -405,6 +695,7 @@ in
       steam-asahi
       steam-asahi-bootstrap
       steam-asahi-doctor
+      steam-asahi-stop
       hyprlandPlugins.hy3
       hyprpaper
       coreutils
@@ -468,7 +759,7 @@ in
       tmuxPlugins.resurrect
       tmuxPlugins.continuum
       monitor-hotplug
-      peggle
+      hypr-close-active
       steam-game-entries
       steam-fuzzel
       workspace-switcher
@@ -526,6 +817,9 @@ in
         "${home}/dotfiles" \
         "${home}/nixos-config"
     '';
+    activation.generateSteamGameEntries = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      ${steam-game-entries}/bin/steam-game-entries
+    '';
   };
 
   gtk = {
@@ -537,21 +831,17 @@ in
   dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
 
   xdg.desktopEntries = {
-    peggle = {
-      name = "Peggle";
-      genericName = "Game";
-      exec = "peggle";
-      icon = "steam";
-      terminal = false;
-      categories = [ "Game" ];
-    };
     steam = {
       name = "Steam";
       genericName = "Games Store";
       exec = "${steam-asahi}/bin/steam-asahi";
       icon = "steam";
       terminal = false;
-      categories = [ "Network" "FileTransfer" "Game" ];
+      categories = [
+        "Network"
+        "FileTransfer"
+        "Game"
+      ];
     };
   };
 
