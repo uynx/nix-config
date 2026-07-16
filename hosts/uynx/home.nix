@@ -314,6 +314,12 @@ let
     STEAM_BIN="$STEAM_HOME/root/steamrtarm64/steam"
     [ -p "$STEAM_HOME/steam.pipe" ] && [ -x "$STEAM_BIN" ]
 
+    if [ "$TARGET" = 730 ]; then
+      exec ${pkgs.distrobox}/bin/distrobox enter --no-workdir steam-asahi -- \
+        /usr/bin/muvm -i -- "$STEAM_BIN" -applaunch "$TARGET" \
+          -condebug +r_csgo_player_occlusion_query 0
+    fi
+
     exec ${pkgs.distrobox}/bin/distrobox enter --no-workdir steam-asahi -- \
       /usr/bin/muvm -i -- "$STEAM_BIN" "$URL"
   '';
@@ -354,7 +360,10 @@ let
     fi
     set -- "$@" --execute-pre=/usr/local/libexec/steam-guest-tune -- \
       "$STEAM_BIN"
-    if [ -n "$APP_ID" ]; then
+    if [ "$APP_ID" = 730 ]; then
+      set -- "$@" -silent -applaunch "$APP_ID" \
+        -condebug +r_csgo_player_occlusion_query 0
+    elif [ -n "$APP_ID" ]; then
       set -- "$@" -silent -applaunch "$APP_ID"
     fi
 
@@ -401,7 +410,11 @@ let
 
     APP_ID=$1
     LOCK=$2
-    CLASS=steam_app_$APP_ID
+    if [ "$APP_ID" = 730 ]; then
+      CLASS=cs2
+    else
+      CLASS=steam_app_$APP_ID
+    fi
     cleanup() { rm -rf "$LOCK"; }
     trap cleanup EXIT
     printf '%s\n' "$$" >"$LOCK/pid"
@@ -418,6 +431,7 @@ let
     if [ -z "$ADDRESS" ]; then
       WINDOWS=$(${H} clients -j 2>/dev/null | ${J} -r '
         any(.[]; ((.class // "") | ascii_downcase) == "steam" or
+                 ((.class // "") | ascii_downcase) == "cs2" or
                  ((.class // "") | test("^steam_app_[0-9]+$")))
       ' 2>/dev/null || echo true)
       [ "$WINDOWS" = true ] || ${steam-asahi-stop}/bin/steam-asahi-stop
@@ -443,6 +457,7 @@ let
 
     WINDOWS=$(${H} clients -j 2>/dev/null | ${J} -r '
       any(.[]; ((.class // "") | ascii_downcase) == "steam" or
+               ((.class // "") | ascii_downcase) == "cs2" or
                ((.class // "") | test("^steam_app_[0-9]+$")))
     ' 2>/dev/null || echo true)
     [ "$WINDOWS" = true ] || ${steam-asahi-stop}/bin/steam-asahi-stop
@@ -457,7 +472,11 @@ let
       *[!0-9]*|"") exit 2 ;;
     esac
 
-    CLASS=steam_app_$APP_ID
+    if [ "$APP_ID" = 730 ]; then
+      CLASS=cs2
+    else
+      CLASS=steam_app_$APP_ID
+    fi
     GAME_ADDRESS=$(${H} clients -j 2>/dev/null | ${J} -r --arg class "$CLASS" '
       [.[] | select(((.class // "") | ascii_downcase) == $class) | .address][0] // empty
     ' 2>/dev/null || true)
@@ -504,6 +523,30 @@ let
     fi
     WIDTH=''${RESOLUTION%x*}
     HEIGHT=''${RESOLUTION#*x}
+
+    if [ "$APP_ID" = 730 ]; then
+      CS2_VIDEO=/home/uynx/.local/share/steam-asahi/home/.local/share/Steam/userdata/483670283/730/local/cfg/cs2_video.txt
+      if ${H} monitors -j 2>/dev/null | ${J} -e 'any(.name == "HDMI-A-1")' >/dev/null; then
+        CS2_MONITOR=1
+      else
+        CS2_MONITOR=0
+      fi
+      CS2_REFRESH=$(${H} monitors -j 2>/dev/null | ${J} -r '
+        (if any(.name == "HDMI-A-1") then .[] | select(.name == "HDMI-A-1") else .[] | select(.focused) end)
+        | .refreshRate | round
+      ' 2>/dev/null || echo 60)
+      if [ -f "$CS2_VIDEO" ]; then
+        sed -i -E \
+          -e "s/(\"setting.defaultres\"[[:space:]]+\")[0-9]+/\1$WIDTH/" \
+          -e "s/(\"setting.defaultresheight\"[[:space:]]+\")[0-9]+/\1$HEIGHT/" \
+          -e "s/(\"setting.refreshrate_numerator\"[[:space:]]+\")[0-9]+/\1$((CS2_REFRESH * 1000))/" \
+          -e 's/("setting.refreshrate_denominator"[[:space:]]+")[0-9]+/\11000/' \
+          -e "s/(\"setting.monitor_index\"[[:space:]]+\")[0-9]+/\1$CS2_MONITOR/" \
+          -e 's/("setting.aspectratiomode"[[:space:]]+")[0-9]+/\11/' \
+          "$CS2_VIDEO"
+      fi
+    fi
+
     COMPAT="/home/uynx/.local/share/steam-asahi/home/.local/share/Steam/steamapps/compatdata"
     PREFIX="$COMPAT/''${APP_ID}/pfx"
     REG_FILE="$PREFIX/user.reg"
@@ -594,24 +637,24 @@ let
     ADDRESS=$(printf '%s' "$ACTIVE" | ${J} -r '.address // ""' 2>/dev/null || true)
     case "$CLASS" in
       steam|Steam)
-        exec ${steam-asahi-stop}/bin/steam-asahi-stop
+        # Keep the shared client alive; quit it through Steam's own menu.
+        exit 0
         ;;
-      steam_app_[0-9]*)
-        KEEP_STEAM=$(${H} clients -j 2>/dev/null | ${J} -r --arg address "$ADDRESS" '
-          any(.[]; (.address != $address) and
-                   (((.class // "") | ascii_downcase) == "steam" or
-                    ((.class // "") | test("^steam_app_[0-9]+$"))))
-        ' 2>/dev/null || echo true)
-        if [ "$KEEP_STEAM" = true ]; then
+      steam_app_[0-9]*|cs2)
+        if [ -n "$ADDRESS" ]; then
           ${H} dispatch closewindow "address:$ADDRESS" >/dev/null 2>&1 || true
           for _ in $(${pkgs.coreutils}/bin/seq 1 50); do
             STILL_OPEN=$(${H} clients -j 2>/dev/null | ${J} -r --arg address "$ADDRESS" '
               any(.[]; .address == $address)
             ' 2>/dev/null || echo true)
-            [ "$STILL_OPEN" = true ] || exit 0
+            [ "$STILL_OPEN" = true ] || break
             sleep 0.1
           done
         fi
+        STEAM_OPEN=$(${H} clients -j 2>/dev/null | ${J} -r '
+          any(.[]; ((.class // "") | ascii_downcase) == "steam")
+        ' 2>/dev/null || echo false)
+        [ "$STEAM_OPEN" = true ] && exit 0
         exec ${steam-asahi-stop}/bin/steam-asahi-stop
         ;;
       *)
@@ -731,6 +774,15 @@ in
     username = "uynx";
     homeDirectory = home;
     stateVersion = "26.05";
+    file.".local/share/steam-asahi/home/.local/share/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/cfg/autoexec.cfg" =
+      {
+        force = true;
+        text = ''
+          // Venus can lose CS2's player-occlusion query pool during match load.
+          r_csgo_player_occlusion_query 0
+        '';
+      };
+    file.".local/bin/hypr-close-active".source = "${hypr-close-active}/bin/hypr-close-active";
     sessionVariables = {
       EDITOR = "nvim";
       VISUAL = "nvim";
