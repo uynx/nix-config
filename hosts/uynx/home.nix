@@ -923,6 +923,7 @@ in
       cameractrls-gtk4
       v4l-utils
       mpv
+      fetch
     ];
     file = {
       ".config/nvim".source = config.lib.file.mkOutOfStoreSymlink "${home}/dotfiles/nvim";
@@ -1020,16 +1021,6 @@ in
         data_format = ascii
         ascii_max_range = 7
       '';
-      ".config/hu.irl.cameractrls/usb-046d_HD_Pro_Webcam_C920_7BE3D69F-video-index0.ini".text = ''
-        [preset_1]
-        focus_automatic_continuous = 0
-        focus_absolute = 40
-      '';
-      ".config/hu.irl.cameractrls/usb-046d_HD_Pro_Webcam_C920_2974D69F-video-index0.ini".text = ''
-        [preset_1]
-        focus_automatic_continuous = 0
-        focus_absolute = 40
-      '';
     };
     activation.copilotBridge = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       AUTH_DB="${home}/.config/github-copilot/auth.db"
@@ -1048,7 +1039,18 @@ in
         "${home}/ai_memory/concepts" \
         "${home}/ai_memory/journal" \
         "${home}/dotfiles" \
-        "${home}/nixos-config"
+        "${home}/nixos-config" \
+        "${home}/.local/share/antigravity"
+    '';
+    activation.installAgy = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ ! -f "${home}/.local/bin/agy" ]; then
+        ${pkgs.curl}/bin/curl -fsSL https://antigravity.google.com/install.sh | ${pkgs.bash}/bin/bash
+      fi
+    '';
+    activation.installCodex = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ ! -f "${home}/.local/bin/codex" ]; then
+        ${pkgs.nodejs}/bin/npx -y @openai/codex --version >/dev/null 2>&1 || true
+      fi
     '';
     activation.generateSteamGameEntries = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       ${steam-game-entries}/bin/steam-game-entries
@@ -1064,6 +1066,18 @@ in
   dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
 
   xdg.desktopEntries = {
+    antigravity = {
+      name = "Antigravity";
+      genericName = "Text Editor";
+      comment = "Antigravity AI Code Editor";
+      exec = "/home/uynx/.local/share/antigravity/antigravity %U";
+      icon = "antigravity";
+      type = "Application";
+      categories = [
+        "Development"
+        "IDE"
+      ];
+    };
     steam = {
       name = "Steam";
       genericName = "Games Store";
