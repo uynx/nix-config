@@ -132,9 +132,11 @@
     ghostty
     fuzzel
     brightnessctl
+    flatpak
   ];
 
   services = {
+    flatpak.enable = true;
     blueman.enable = true;
     xserver = {
       enable = true;
@@ -161,10 +163,28 @@
   virtualisation.waydroid.enable = true;
   virtualisation.waydroid.package = pkgs.waydroid-nftables;
   security.pam.services.greetd.enableGnomeKeyring = true;
-  fonts.packages = with pkgs; [
-    nerd-fonts.hack
-    julia-mono
-  ];
+  fonts = {
+    fontconfig.enable = true;
+    packages = with pkgs; [
+      nerd-fonts.hack
+      julia-mono
+      cantarell-fonts
+      dejavu_fonts
+      liberation_ttf
+      noto-fonts
+      noto-fonts-cjk-sans
+      noto-fonts-color-emoji
+    ];
+  };
+  xdg.portal = {
+    enable = true;
+    extraPortals = with pkgs; [
+      xdg-desktop-portal-hyprland
+      xdg-desktop-portal-gtk
+    ];
+    config.common.default = [ "hyprland" "gtk" ];
+  };
+
   console.useXkbConfig = true;
   system.stateVersion = "26.05";
 }
