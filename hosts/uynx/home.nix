@@ -857,6 +857,10 @@ in
       PROTON_PASS_KEY_PROVIDER = "fs";
       GSK_RENDERER = "gl";
     };
+    sessionPath = [
+      "${home}/.grok/bin"
+      "${home}/.local/bin"
+    ];
     pointerCursor = {
       enable = true;
       gtk.enable = true;
@@ -1065,12 +1069,22 @@ in
     '';
     activation.installAgy = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       if [ ! -f "${home}/.local/bin/agy" ]; then
-        ${pkgs.curl}/bin/curl -fsSL https://antigravity.google.com/install.sh | ${pkgs.bash}/bin/bash
+        ${pkgs.curl}/bin/curl -fsSL https://antigravity.google.com/install.sh | ${pkgs.bash}/bin/bash || true
+      fi
+    '';
+    activation.installGrok = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ ! -f "${home}/.grok/bin/grok" ]; then
+        ${pkgs.curl}/bin/curl -fsSL https://x.ai/cli/install.sh | ${pkgs.bash}/bin/bash || true
       fi
     '';
     activation.installCodex = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       if [ ! -f "${home}/.local/bin/codex" ]; then
-        ${pkgs.nodejs}/bin/npx -y @openai/codex --version >/dev/null 2>&1 || true
+        ${pkgs.nodejs}/bin/npm install -g --prefix ${home}/.local @openai/codex || true
+      fi
+    '';
+    activation.installClaude = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ ! -f "${home}/.local/bin/claude" ]; then
+        ${pkgs.curl}/bin/curl -fsSL https://claude.ai/install.sh | ${pkgs.bash}/bin/bash || true
       fi
     '';
     activation.generateSteamGameEntries = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
