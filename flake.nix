@@ -1,5 +1,5 @@
 {
-  description = "Asahi NixOS — uynx";
+  description = "Nix configuration for my computers";
 
   inputs = {
     nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/*";
@@ -32,7 +32,10 @@
 
     # Home Manager installs .app bundles into the store, where Spotlight and the
     # Dock cannot see them; this generates the aliases that make them launchable.
-    mac-app-util.url = "github:hraban/mac-app-util";
+    mac-app-util = {
+      url = "github:hraban/mac-app-util";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # Dendritic
     flake-parts.url = "github:hercules-ci/flake-parts";
@@ -47,6 +50,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Deliberately does NOT follow nixpkgs — do not re-add it. Its rust-overlay
+    # follows this input in turn, and against our weekly nixpkgs the toolchain
+    # fetch degrades to a source named "unknown" that unpackPhase then refuses:
+    # "do not know how to unpack source archive". Costs one extra nixpkgs in
+    # the lock, which is the price of a vendored Rust toolchain.
     obscuravpn.url = "github:Sovereign-Engineering/obscuravpn-client";
   };
 
