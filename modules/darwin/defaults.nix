@@ -12,6 +12,10 @@
       startup.chime = false;
 
       defaults = {
+        # Safari, Siri, TextEdit, mail and QuickTimePlayerX are sandboxed: `defaults`
+        # redirects those writes into ~/Library/Containers, so activation only
+        # succeeds from a terminal holding Full Disk Access, and a fresh grant needs
+        # that terminal relaunched before it applies.
         CustomUserPreferences = {
           "com.apple.CrashReporter".DialogType = "none";
           "com.apple.universalaccess".reduceMotion = true;
