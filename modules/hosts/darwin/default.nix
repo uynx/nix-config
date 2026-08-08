@@ -27,20 +27,12 @@
       # secrets
       # cloud
 
-      inputs.determinate.darwinModules.default
-
       {
         networking = {
           hostName = "MacBook-Pro";
           computerName = "MacBook-Pro";
         };
         nixpkgs.hostPlatform = "aarch64-darwin";
-      }
-      {
-        home-manager.users.${self.lib.user.name}.home.sessionVariables = {
-          EDITOR = "nvim";
-          VISUAL = "nvim";
-        };
       }
     ];
   };
