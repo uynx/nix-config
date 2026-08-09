@@ -10,6 +10,14 @@
 
     boot = {
       loader.systemd-boot.enable = true;
+      # Unbinding dwc3-apple oopses the kernel without this — still true at
+      # asahi-wip, so do not drop it on a kernel bump without rechecking.
+      kernelPatches = [
+        {
+          name = "dwc3-apple-set-drvdata";
+          patch = ./dwc3-apple-set-drvdata.patch;
+        }
+      ];
       kernelParams = [
         "zswap.enabled=1"
         "zswap.compressor=zstd"
@@ -31,15 +39,19 @@
     };
 
     # s2idle drops the ATC PHY's port power without telling the xHC how to get
-    # it back: the controller reinits, every device reports a disconnect, and
-    # nothing re-enumerates until the cable is physically replugged. Rebinding
-    # dwc3-apple re-runs probe, which is what a replug was doing by hand.
+    # it back, and nothing re-enumerates until the cable is replugged. Rebinding
+    # re-runs probe, which is what the replug was doing by hand. Only safe with
+    # the dwc3-apple drvdata patch above — without it every resume oopses.
     powerManagement.resumeCommands = ''
       for d in /sys/bus/platform/drivers/dwc3-apple/*.usb; do
         echo "''${d##*/}" > /sys/bus/platform/drivers/dwc3-apple/unbind || true
         echo "''${d##*/}" > /sys/bus/platform/drivers/dwc3-apple/bind || true
       done
     '';
+
+    # A wedge becomes a reboot instead of a held power button. systemd pings the
+    # SoC watchdog from PID 1, so it fires even when the kernel stops scheduling.
+    systemd.settings.Manager.RuntimeWatchdogSec = "2min";
 
     swapDevices = [
       {
