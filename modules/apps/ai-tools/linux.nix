@@ -31,14 +31,29 @@
           audio=/tmp/whisper-dictate.wav
           model=${whisperModel}
 
+          # A leftover pid file must start a recording, not fake a stop: after a
+          # crash or reboot the pid is dead or recycled onto something else, so
+          # confirm it is still our recorder. `|| true` because errexit would
+          # abort the check if pw-record exits mid-read.
+          recording=0
           if [ -f "$recordPid" ]; then
+            pid=$(cat "$recordPid" || true)
+            if [ -n "''${pid:-}" ] && [ -d "/proc/$pid" ]; then
+              case $(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true) in
+                *pw-record*) recording=1 ;;
+              esac
+            fi
+            [ "$recording" -eq 1 ] || rm -f "$recordPid" "$audio"
+          fi
+
+          if [ "$recording" -eq 1 ]; then
             pid=$(cat "$recordPid")
             rm -f "$recordPid"
             kill "$pid" 2>/dev/null || true
             sleep 0.2
 
             [ -f "$audio" ] || exit 0
-            notify-send "Whisper Dictation" "Transcribing..." -i microphone-sensitivity-high-symbolic || true
+            notify-send "Dictation" "Transcribing..." -i microphone-sensitivity-high-symbolic || true
 
             # writeShellApplication sets errexit and pipefail, so without
             # `|| true` the "no speech" branch below can never run.
@@ -56,7 +71,7 @@
             rm -f "$audio"
             pw-record --format=s16 --rate=16000 --channels=1 "$audio" >/dev/null 2>&1 &
             echo $! > "$recordPid"
-            notify-send "Whisper Dictation" "Recording... Press shortcut again to finish." -i media-record-symbolic || true
+            notify-send "Dictation" "Recording... press Super+D again to finish." -i media-record-symbolic || true
           fi
         '';
       };
