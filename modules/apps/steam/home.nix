@@ -81,6 +81,97 @@
         printf '%s\n' "Steam Asahi container checks passed."
       '';
 
+      # Rewrites the ordinary pins, holds the graphics/emulation ones. The two
+      # dnf calls are per-list, not per-package: an exact-NEVRA query drops
+      # pins that aged off the mirrors, which is the failure that stops the
+      # image building at all and is invisible to steam-asahi-doctor.
+      update-steam-asahi-pins = pkgs.writeShellScriptBin "update-steam-asahi-pins" ''
+        set -eu
+
+        FILE=${config.home.homeDirectory}/nixos-config/steam-asahi/Containerfile
+        ENTER="${pkgs.distrobox}/bin/distrobox enter --no-workdir steam-asahi --"
+
+        if ! ${pkgs.docker}/bin/docker container inspect steam-asahi >/dev/null 2>&1; then
+          printf '%-46s %s\n' steam-asahi "no container, skipped"
+          exit 0
+        fi
+
+        PINS=$(
+          ${pkgs.gawk}/bin/awk '
+            /dnf install -y/ { f = 1 }
+            f && /fc44/ { gsub(/['"'"' \\&]/, ""); print }
+            /dnf clean all/ { exit }
+          ' "$FILE"
+        )
+
+        # Unquoted on purpose: the NEVRA list is the argument vector, and no
+        # NEVRA contains whitespace.
+        # shellcheck disable=SC2086
+        # %{version}-%{release}, not %{evr}: evr prefixes the epoch that the
+        # pins omit, and NetworkManager (epoch 1) then never matches itself.
+        # --arch keeps --latest-limit off the .src RPMs, which sort newest.
+        # The format stays inline and quoted. Held in a variable it word-splits
+        # on its own space, and dnf reads half the format as a package name.
+        HAVE=$($ENTER dnf -q repoquery --available --arch aarch64,noarch \
+          --qf '%{name} %{name}-%{version}-%{release}.%{arch}\n' $PINS 2>/dev/null || true)
+        NAMES=$(printf '%s\n' "$HAVE" | ${pkgs.gawk}/bin/awk '{ print $1 }' | ${pkgs.coreutils}/bin/sort -u)
+        # shellcheck disable=SC2086
+        LATEST=$($ENTER dnf -q repoquery --available --arch aarch64,noarch --latest-limit 1 \
+          --qf '%{name} %{name}-%{version}-%{release}.%{arch}\n' $NAMES 2>/dev/null || true)
+
+        PLAN=$(printf '%s\n' "$PINS" | ${pkgs.gawk}/bin/awk -v have="$HAVE" -v latest="$LATEST" '
+          BEGIN {
+            n = split(have, h, "\n")
+            for (i = 1; i <= n; i++) { split(h[i], a, " "); if (a[2] != "") name[a[2]] = a[1] }
+            n = split(latest, l, "\n")
+            for (i = 1; i <= n; i++) { split(l[i], a, " "); if (a[1] != "") newest[a[1]] = a[2] }
+          }
+          $0 == "" { next }
+          !($0 in name) { print "GONE", $0, "-"; next }
+          {
+            new = newest[name[$0]]
+            # Graphics and emulation are a matched set against the pinned host
+            # kernel — moving them unattended is what killed every game on
+            # 7.1.5. They always print, with or without an update, because
+            # their standing versions are the thing worth watching.
+            if (name[$0] ~ /^(virglrenderer|muvm|mesa-|fex-|asahi-|steam)/) {
+              if (new == "" || new == $0) print "HOLD", $0, "-"
+              else print "HOLDNEW", $0, new
+              next
+            }
+            if (new == "" || new == $0) next
+            print "BUMP", $0, new
+          }
+        ')
+
+        printf 'steam-asahi pins\n'
+
+        TMP=$(${pkgs.coreutils}/bin/mktemp)
+        ${pkgs.coreutils}/bin/cp "$FILE" "$TMP"
+        printf '%s\n' "$PLAN" | while read -r kind old new; do
+          case $kind in
+            BUMP)
+              ${pkgs.gnused}/bin/sed -i "s|$old|$new|" "$TMP"
+              printf '  %-46s -> %s\n' "$old" "$new"
+              ;;
+            HOLD) printf '  %-46s %s\n' "$old" "(up to date, held)" ;;
+            HOLDNEW) printf '  %-46s -> %s (held, kernel-coupled)\n' "$old" "$new" ;;
+            GONE) printf '  %-46s %s\n' "$old" "GONE from the repos, pin by hand" ;;
+          esac
+        done
+
+        # Only rewrite when something actually moved, so an unchanged run
+        # leaves the file's mtime and the container config hash alone.
+        if printf '%s\n' "$PLAN" | ${pkgs.gnugrep}/bin/grep -q '^BUMP'; then
+          # Written back through cat so the file keeps its own permissions.
+          ${pkgs.coreutils}/bin/cat "$TMP" >"$FILE"
+          printf '  %s\n' "updated — next game launch rebuilds the container"
+        else
+          printf '  %s\n' "nothing to update"
+        fi
+        ${pkgs.coreutils}/bin/rm -f "$TMP"
+      '';
+
       steam-asahi-bootstrap = pkgs.writeShellScriptBin "steam-asahi-bootstrap" ''
         set -eu
 
@@ -720,10 +811,14 @@
         steam-asahi-stop
         steam-game-entries
         steam-menu
+        update-steam-asahi-pins
         distrobox
         dive
         close-active
       ];
+
+      # Reports only, so it cannot half-update a pin set and abort the relock.
+      shellHooks.update = [ "update-steam-asahi-pins" ];
 
       xdg.desktopEntries.steam = {
         name = "Steam";
