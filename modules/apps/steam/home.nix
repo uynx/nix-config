@@ -275,8 +275,13 @@
         rm -rf \
           "$RUNTIME_DIR/krun" \
           "$RUNTIME_DIR/muvm.lock"
+        # steam.pipe outlives the client that made it, and `steam-launch` reads
+        # its mere existence as "client is live" — so every later launch took the
+        # remote path and skipped `steam-asahi-run`, losing the FEX RootFS mount,
+        # --vram and the max_map_count tune.
         rm -f \
-          ${guest}/.cache/steam-asahi/open-url.pipe
+          ${guest}/.cache/steam-asahi/open-url.pipe \
+          ${guest}/.steam/steam.pipe
       '';
 
       # Distrobox's xdg-open forwarding cannot cross muvm's VM boundary, so web
@@ -439,6 +444,30 @@
 
         APP_ID=''${1:-}
         ${steam-asahi-bootstrap}/bin/steam-asahi-bootstrap
+
+        # Steam's FEX compat tool expects the OS to supply a combined FEX+Mesa
+        # x86 rootfs here, and it has to be the Arch image FEX publishes — the
+        # tool's own source calls it an "arch linux install". Fedora's rootfs
+        # shares sonames with the aarch64 container, so pressure-vessel hands
+        # host binaries 32-bit libraries and every Proton game dies before
+        # Proton starts. The Arch image carries its own graphics_provider.json;
+        # do not hand-write one. Container side, not the guest: muvm does not
+        # propagate a loop mount made inside it.
+        ROOTFS=/home/uynx/.local/share/steam-asahi/ArchLinux.ero
+        if [ ! -e "$ROOTFS" ]; then
+          ${pkgs.curl}/bin/curl -fsSL --connect-timeout 10 -o "$ROOTFS.part" \
+            https://rootfs.fex-emu.gg/ArchLinux/2026-08-11/ArchLinux.ero
+          echo "b035dcfe31a3d8e7ee497f2809caa11bf3a85bc68d707c7621d7433839d19ff2  $ROOTFS.part" \
+            | ${pkgs.coreutils}/bin/sha256sum -c -
+          ${pkgs.coreutils}/bin/mv "$ROOTFS.part" "$ROOTFS"
+        fi
+        ${pkgs.distrobox}/bin/distrobox enter --no-workdir steam-asahi -- sudo sh -c \
+          'grep -qs " /usr/share/guestos/fex-mesa " /proc/mounts || {
+             mkdir -p /usr/share/guestos/fex-mesa
+             mount -o loop,ro /home/uynx/.local/share/steam-asahi/ArchLinux.ero \
+               /usr/share/guestos/fex-mesa
+           }'
+
         ${steam-compat-config}/bin/steam-compat-config 32440 proton_10
         ${steam-compat-config}/bin/steam-compat-config 674940 box64_stickfight
         ${steam-compat-config}/bin/steam-compat-config 990080 proton_10
@@ -467,7 +496,7 @@
           cp -a /opt/steam-arm64/steamrtarm64 "$STEAM_ROOT/"
         fi
         mkdir -p "$STEAM_ROOT/package" "$STEAM_HOME"
-        printf '%s\n' publicbeta >"$STEAM_ROOT/package/beta"
+        printf '%s\n' "''${STEAM_CLIENT_BRANCH-publicbeta}" >"$STEAM_ROOT/package/beta"
         ln -sfn "$STEAM_ROOT" "$STEAM_HOME/root"
         ln -sfn "$STEAM_ROOT/linuxarm64" "$STEAM_HOME/sdkarm64"
         chmod -R u+rwX "$STEAM_ROOT/steamrtarm64"
@@ -478,13 +507,14 @@
           esac
         fi
 
-        # repatches it to current on every -applaunch.
-        if [ "$APP_ID" = 990080 ]; then OFFLINE=1; else OFFLINE=0; fi
+        # repatches it to current on every -applaunch. Only ever force offline,
+        # never force online: an online client also installs Valve's FEX compat
+        # tool, which has no RootFS here and breaks every Proton game.
         LOGINUSERS=${steam}/config/loginusers.vdf
-        if [ -f "$LOGINUSERS" ]; then
+        if [ "$APP_ID" = 990080 ] && [ -f "$LOGINUSERS" ]; then
           ${pkgs.gnused}/bin/sed -i \
-            -e "s/\(\"WantsOfflineMode\"[[:space:]]*\"\)[01]/\1$OFFLINE/" \
-            -e "s/\(\"SkipOfflineModeWarning\"[[:space:]]*\"\)[01]/\1$OFFLINE/" \
+            -e 's/\("WantsOfflineMode"[[:space:]]*"\)[01]/\11/' \
+            -e 's/\("SkipOfflineModeWarning"[[:space:]]*"\)[01]/\11/' \
             "$LOGINUSERS"
         fi
 
