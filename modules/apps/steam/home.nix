@@ -42,30 +42,10 @@
           ${N} msg -j focused-output 2>/dev/null
         }
 
-        # Two container variants, selected by STEAM_VARIANT. Both mount the same
-        # guest home, so the Steam library and every prefix are shared and only
-        # one may run at a time. `arch` is the experiment that can reach a 7.1
-        # kernel; `fedora` stays the default until that is proven.
-        steam_variant() {
-          case "''${STEAM_VARIANT:-fedora}" in
-            fedora)
-              CONTAINER=steam-asahi
-              IMAGE=localhost/steam-asahi:44
-              CFILE=Containerfile
-              INI=distrobox.ini
-              ;;
-            arch)
-              CONTAINER=steam-asahi-arch
-              IMAGE=localhost/steam-asahi-arch:1
-              CFILE=Containerfile.arch
-              INI=distrobox-arch.ini
-              ;;
-            *)
-              printf 'unknown STEAM_VARIANT: %s\n' "''${STEAM_VARIANT:-}" >&2
-              return 1
-              ;;
-          esac
-        }
+        CONTAINER=steam-asahi
+        IMAGE=localhost/steam-asahi:44
+        CFILE=Containerfile
+        INI=distrobox.ini
       '';
       x86-pkgs = import inputs.nixpkgs {
         system = "x86_64-linux";
@@ -75,20 +55,8 @@
       steam-asahi-doctor = pkgs.writeShellScriptBin "steam-asahi-doctor" ''
         set -eu
         ${shellHelpers}
-        steam_variant
 
         SOURCE=${config.home.homeDirectory}/nixos-config/steam-asahi
-
-        # The NEVRA audit below is dnf-shaped and Arch has no equivalent, so
-        # that variant gets the environment checks and nothing more.
-        if [ "''${STEAM_VARIANT:-fedora}" = arch ]; then
-          [ "$(${pkgs.glibc.bin}/bin/getconf PAGESIZE)" = 16384 ]
-          [ -r /dev/kvm ] && [ -w /dev/kvm ]
-          ${pkgs.docker}/bin/docker image inspect "$IMAGE" >/dev/null
-          ${pkgs.docker}/bin/docker container inspect "$CONTAINER" >/dev/null
-          printf '%-46s %s\n' "$CONTAINER" "ok (no package audit on arch)"
-          exit 0
-        fi
 
         [ "$(${pkgs.glibc.bin}/bin/getconf PAGESIZE)" = 16384 ]
         [ -r /dev/kvm ] && [ -w /dev/kvm ]
@@ -216,7 +184,6 @@
         set -eu
 
         ${shellHelpers}
-        steam_variant
 
         SOURCE=${config.home.homeDirectory}/nixos-config/steam-asahi
         LABEL=io.uynx.steam-asahi.config
@@ -286,7 +253,6 @@
       steam-asahi-stop = pkgs.writeShellScriptBin "steam-asahi-stop" ''
         set -eu
         ${shellHelpers}
-        steam_variant
 
         RUNTIME_DIR=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
         if [ "$(${pkgs.docker}/bin/docker container inspect \
@@ -496,7 +462,6 @@
       steam-asahi-remote = pkgs.writeShellScriptBin "steam-asahi-remote" ''
         set -eu
         ${shellHelpers}
-        steam_variant
 
         TARGET=$1
         case "$TARGET" in
@@ -528,9 +493,9 @@
       steam-asahi-run = pkgs.writeShellScriptBin "steam-asahi-run" ''
         set -eu
         ${shellHelpers}
-        steam_variant
 
         APP_ID=''${1:-}
+
         ${steam-asahi-bootstrap}/bin/steam-asahi-bootstrap
 
         # Steam's FEX compat tool expects the OS to supply a combined FEX+Mesa
@@ -549,12 +514,24 @@
             | ${pkgs.coreutils}/bin/sha256sum -c -
           ${pkgs.coreutils}/bin/mv "$ROOTFS.part" "$ROOTFS"
         fi
+        # MangoHud and gtk2 come from the nix store rather than either image's
+        # package manager, because asahi-alarm ships neither and /nix is visible
+        # in both containers. The layer must sit in the standard directory —
+        # pressure-vessel only captures layers it finds on that search path.
+        # The gtk2 link is gated so it cannot shadow Fedora's own copy, which
+        # lives in /usr/lib64 with /usr/lib symlinked onto it.
         ${pkgs.distrobox}/bin/distrobox enter --no-workdir "$CONTAINER" -- sudo sh -c \
           'grep -qs " /usr/share/guestos/fex-mesa " /proc/mounts || {
              mkdir -p /usr/share/guestos/fex-mesa
              mount -o loop,ro /home/uynx/.local/share/steam-asahi/ArchLinux.ero \
                /usr/share/guestos/fex-mesa
-           }'
+           }
+           install -Dm444 \
+             ${pkgs.mangohud}/share/vulkan/implicit_layer.d/MangoHud.aarch64.json \
+             /usr/share/vulkan/implicit_layer.d/MangoHud.aarch64.json
+           ldconfig -p | grep -q libgtk-x11-2.0.so.0 || ln -sfn \
+             ${pkgs.gtk2}/lib/libgtk-x11-2.0.so.0 \
+             ${pkgs.gtk2}/lib/libgdk-x11-2.0.so.0 /usr/lib/'
 
         # Native aarch64 Wine, with FEX translating only the game's own x86.
         # Everything that stalled under the emulated x86 Proton runs on this.
@@ -621,9 +598,19 @@
             "$LOGINUSERS"
         fi
 
+        # Only the aarch64 Proton path gets the HUD: the x86 one draws through
+        # the read-only FEX rootfs, which carries no MangoHud to load. Games see
+        # raw pixels rather than niri's logical size, so the default 24px font
+        # renders at half the size it looks like it should on this display.
         set -- /usr/bin/muvm \
           -e "BROWSER=$GUEST_BIN/xdg-open" \
+          -e "MANGOHUD=''${STEAM_HUD:-1}" \
+          -e "MANGOHUD_CONFIG=font_size=''${STEAM_HUD_FONT:-48}" \
           --gpu-mode=venus
+        # Proton writes ~/steam-<appid>.log in the guest home when this is set.
+        if [ -n "''${STEAM_PROTON_LOG:-}" ]; then
+          set -- "$@" -e "PROTON_LOG=1"
+        fi
         if [ "$APP_ID" = 990080 ]; then
           set -- "$@" --vram=2048
           # Per-game FEX tuning. Passed here rather than through Steam's launch
@@ -649,7 +636,6 @@
       steam-asahi = pkgs.writeShellScriptBin "steam-asahi" ''
         set -eu
         ${shellHelpers}
-        steam_variant
 
         STEAM_ID=$(window_id steam)
         if [ -n "$STEAM_ID" ]; then
@@ -720,7 +706,6 @@
       steam-launch = pkgs.writeShellScriptBin "steam-launch" ''
         set -eu
         ${shellHelpers}
-        steam_variant
 
         APP_ID=$1
         case "$APP_ID" in
@@ -945,14 +930,14 @@
           -exec cp {} "$APPLICATIONS/" \;
       '';
 
-      steam-menu = pkgs.writeShellScriptBin "steam-menu" ''
+      steam-menu = pkgs.writers.writeDashBin "steam-menu" ''
         ${steam-game-entries}/bin/steam-game-entries
         exec ${pkgs.noctalia-shell}/bin/noctalia-shell ipc call launcher toggle
       '';
 
       # Bound to Mod+W and Mod+Q. niri's close-window is wrong for Steam: closing
       # the XWayland window leaves Proton and the game running headless in the VM.
-      close-active = pkgs.writeShellScriptBin "close-active" ''
+      close-active = pkgs.writers.writeDashBin "close-active" ''
         set -eu
 
         ACTIVE=$(${N} msg -j focused-window 2>/dev/null || echo '{}')

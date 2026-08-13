@@ -5,10 +5,10 @@
     nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/*";
     nixpkgs-stable.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.05-chilled/*";
     determinate.url = "https://flakehub.com/f/DeterminateSystems/determinate/*";
-    # Last revision carrying linux-asahi 7.0.13. The next one moves to 7.1.5,
-    # which the Fedora userspace Steam runs in cannot talk to — muvm fails with
-    # "could not connect vdrm" and every game dies. Unpin once Fedora ships a
-    # 7.1 stack (still virglrenderer 1.3.0 / muvm 0.6.0 as of 2026-08).
+    # Last revision carrying linux-asahi 7.0.13. 7.1.5 boots, but no OpenGL
+    # survives inside muvm — `muvm -- glxinfo` kills the VM and Steam dies at
+    # its first GL call. Both containers, 2026-08-13. Unpin when virglrenderer
+    # ships a 7.1 fix.
     nixos-apple-silicon = {
       url = "github:nix-community/nixos-apple-silicon/3902c801519264191a7c3dfec8dd1f9faeb38fd5";
       inputs.nixpkgs.follows = "nixpkgs";
