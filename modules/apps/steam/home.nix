@@ -556,15 +556,14 @@
                /usr/share/guestos/fex-mesa
            }'
 
-        ${steam-compat-config}/bin/steam-compat-config 32440 proton_10
-        if [ "''${STEAM_VARIANT:-fedora}" = arch ]; then
-          ${steam-compat-config}/bin/steam-compat-config 674940 proton_10
-        else
-          ${steam-compat-config}/bin/steam-compat-config 674940 box64_stickfight
-        fi
-        # under Proton 10. Proton 8 is the closest release to that build that
-        # still starts it. Do not "upgrade" this to match the other games.
-        ${steam-compat-config}/bin/steam-compat-config 990080 proton_8
+        # Native aarch64 Wine, with FEX translating only the game's own x86.
+        # Everything that stalled under the emulated x86 Proton runs on this.
+        # forever in ntdll under Proton *10* — that was the x86 build, so this
+        # is a genuine retest rather than an "upgrade"; put the pin back if it
+        # hangs, and expect Steam to rebuild the prefix on the version change.
+        for APP in 32440 3540 674940 990080; do
+          ${steam-compat-config}/bin/steam-compat-config "$APP" proton-experimental-arm64
+        done
 
         # The 2023 build refuses to start unless the VC++ redistributable is
         # registered, though Wine's builtin runtime DLLs serve it fine. Steam
@@ -757,14 +756,8 @@
         trap cleanup_launch EXIT
 
         case "$APP_ID" in
-          32440)
-            ${steam-compat-config}/bin/steam-compat-config "$APP_ID" proton_10
-            ;;
-          990080)
-            ${steam-compat-config}/bin/steam-compat-config "$APP_ID" proton_8
-            ;;
-          674940)
-            ${steam-compat-config}/bin/steam-compat-config "$APP_ID" box64_stickfight
+          32440|3540|674940|990080)
+            ${steam-compat-config}/bin/steam-compat-config "$APP_ID" proton-experimental-arm64
             ;;
         esac
 
