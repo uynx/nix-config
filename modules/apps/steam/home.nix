@@ -3,7 +3,6 @@
     {
       pkgs,
       lib,
-      inputs,
       config,
       ...
     }:
@@ -36,22 +35,11 @@
           ' >/dev/null 2>&1
         }
 
-        # niri opens windows on the focused output, so this cannot disagree
-        # with where the window ends up — unlike naming a connector.
-        target_output() {
-          ${N} msg -j focused-output 2>/dev/null
-        }
-
         CONTAINER=steam-asahi
         IMAGE=localhost/steam-asahi:44
         CFILE=Containerfile
         INI=distrobox.ini
       '';
-      x86-pkgs = import inputs.nixpkgs {
-        system = "x86_64-linux";
-        config.allowUnfree = true;
-      };
-      x86-libgcc = x86-pkgs.stdenv.cc.cc.lib;
       steam-asahi-doctor = pkgs.writeShellScriptBin "steam-asahi-doctor" ''
         set -eu
         ${shellHelpers}
@@ -65,8 +53,7 @@
 
         # Read out of the Containerfile rather than restated: a second copy of
         # the NEVRA list is one more thing to edit on every Fedora bump. Stops
-        # at the first `dnf clean all`, so the box64 build deps removed in the
-        # next layer never enter the list.
+        # at the first `dnf clean all` so only the base install list is read.
         ${pkgs.gawk}/bin/awk '
           /dnf install -y/ { f = 1 }
           f && /fc44/ { gsub(/['"'"' \\&]/, ""); print }
@@ -80,8 +67,6 @@
           test -e /usr/lib64/libvulkan_asahi.so
         ${pkgs.distrobox}/bin/distrobox enter "$CONTAINER" -- \
           test -x /opt/steam-arm64/steamrtarm64/steam
-        ${pkgs.distrobox}/bin/distrobox enter "$CONTAINER" -- \
-          test -x /usr/local/bin/box64
         printf '%s\n' "Steam Asahi container checks passed."
       '';
 
@@ -236,8 +221,17 @@
         fi
         if [ "$REPLACE" = 1 ] || \
            { [ -n "''${CONTAINER_IMAGE_ID:-}" ] && [ "$CONTAINER_IMAGE_ID" != "$IMAGE_ID" ]; }; then
+          # Not `--replace`: docker rm returns before the removal completes, so
+          # distrobox's immediate create loses the race and leaves a container
+          # it never runs its user-adding init on. Every later enter then fails
+          # with "unable to find user uynx: no matching entries in passwd file".
+          ${pkgs.docker}/bin/docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+          for _ in $(${pkgs.coreutils}/bin/seq 1 60); do
+            ${pkgs.docker}/bin/docker container inspect "$CONTAINER" \
+              >/dev/null 2>&1 || break
+            sleep 1
+          done
           ${pkgs.distrobox}/bin/distrobox assemble create \
-            --replace \
             --file "$SOURCE/$INI"
         fi
 
@@ -534,10 +528,8 @@
              ${pkgs.gtk2}/lib/libgdk-x11-2.0.so.0 /usr/lib/'
 
         # Native aarch64 Wine, with FEX translating only the game's own x86.
-        # Everything that stalled under the emulated x86 Proton runs on this.
-        # forever in ntdll under Proton *10* — that was the x86 build, so this
-        # is a genuine retest rather than an "upgrade"; put the pin back if it
-        # hangs, and expect Steam to rebuild the prefix on the version change.
+        # Every game runs on this; the old per-game pins and the Box64 tool it
+        # replaced were all working around the emulated x86 Proton instead.
         for APP in 32440 3540 674940 990080; do
           ${steam-compat-config}/bin/steam-compat-config "$APP" proton-experimental-arm64
         done
@@ -680,8 +672,9 @@
         any_steam_window || ${steam-asahi-stop}/bin/steam-asahi-stop
       '';
 
-      # Match Wine's virtual desktop and each game's own config to the target
-      # monitor's exact size, then hand off to the client.
+      # No per-game display handling: niri's window rules fullscreen every
+      # steam_app_* window, and ARM64 Proton removed the reason the games each
+      # needed their resolution written into their own config format.
       steam-launch = pkgs.writeShellScriptBin "steam-launch" ''
         set -eu
         ${shellHelpers}
@@ -724,112 +717,6 @@
             ${steam-compat-config}/bin/steam-compat-config "$APP_ID" proton-experimental-arm64
             ;;
         esac
-
-        # Mode, not `logical`: these are X11 clients and xwayland-satellite does
-        # not scale, so they see raw pixels (3024x1890, not 1512x945). Hyprland's
-        # XWayland did scale, which is why logical was right before and is not now.
-        OUTPUT=$(target_output)
-        if ! RESOLUTION=$(printf '%s' "$OUTPUT" | ${J} -er '
-          .modes[.current_mode] | select(.width > 0 and .height > 0)
-          | "\(.width)x\(.height)"
-        ' 2>/dev/null); then
-          ${pkgs.libnotify}/bin/notify-send \
-            "Steam game not launched" \
-            "Could not read the target monitor resolution from niri."
-          exit 1
-        fi
-        WIDTH=''${RESOLUTION%x*}
-        HEIGHT=''${RESOLUTION#*x}
-
-        if [ "$APP_ID" = 730 ]; then
-          CS2_VIDEO=${steam}/userdata/483670283/730/local/cfg/cs2_video.txt
-          # CS2 indexes monitors in X's enumeration order, i.e. left to right.
-          CS2_MONITOR=$(${N} msg -j outputs 2>/dev/null | ${J} -r \
-            --arg name "$(printf '%s' "$OUTPUT" | ${J} -r '.name')" '
-              [to_entries[] | select(.value.logical) | {name: .key, x: .value.logical.x}]
-              | sort_by(.x) | map(.name) | index($name) // 0
-            ' 2>/dev/null || echo 0)
-          # niri reports refresh rate in millihertz; Hyprland reported Hz.
-          CS2_REFRESH=$(printf '%s' "$OUTPUT" | ${J} -r '
-            (.modes[.current_mode].refresh_rate / 1000) | round
-          ' 2>/dev/null || echo 60)
-          if [ -f "$CS2_VIDEO" ]; then
-            sed -i -E \
-              -e "s/(\"setting.defaultres\"[[:space:]]+\")[0-9]+/\1$WIDTH/" \
-              -e "s/(\"setting.defaultresheight\"[[:space:]]+\")[0-9]+/\1$HEIGHT/" \
-              -e "s/(\"setting.refreshrate_numerator\"[[:space:]]+\")[0-9]+/\1$((CS2_REFRESH * 1000))/" \
-              -e 's/("setting.refreshrate_denominator"[[:space:]]+")[0-9]+/\11000/' \
-              -e "s/(\"setting.monitor_index\"[[:space:]]+\")[0-9]+/\1$CS2_MONITOR/" \
-              -e 's/("setting.aspectratiomode"[[:space:]]+")[0-9]+/\11/' \
-              "$CS2_VIDEO"
-          fi
-        fi
-
-        COMPAT="${steam}/steamapps/compatdata"
-        PREFIX="$COMPAT/''${APP_ID}/pfx"
-        REG_FILE="$PREFIX/user.reg"
-        if [ "$APP_ID" = 3540 ] && [ -f "$REG_FILE" ]; then
-          STAMP=$(date +%s)
-          # An older version of this helper let printf eat the registry
-          # backslashes; drop those malformed sections before writing real keys.
-          sed -i -E \
-            -e '/^\[SoftwareWineExplorer\]/,/^$/d' \
-            -e '/^\[SoftwareWineExplorerDesktops\]/,/^$/d' \
-            "$REG_FILE"
-          if ! grep -Fq '[Software\\Wine\\Explorer]' "$REG_FILE"; then
-            printf '\n%s %s\n#time=%s\n"Desktop"="Default"\n' \
-              '[Software\\Wine\\Explorer]' "$STAMP" "$STAMP" >>"$REG_FILE"
-          fi
-          if grep -Fq '[Software\\Wine\\Explorer\\Desktops]' "$REG_FILE"; then
-            sed -i -E \
-              -e "s/\"Default\"=\"[0-9]+x[0-9]+\"/\"Default\"=\"''$RESOLUTION\"/g" \
-              -e "s/\"Peggle\"=\"[0-9]+x[0-9]+\"/\"Peggle\"=\"''$RESOLUTION\"/g" \
-              "$REG_FILE"
-          else
-            printf '\n%s %s\n#time=%s\n"Default"="%s"\n"Peggle"="%s"\n' \
-              '[Software\\Wine\\Explorer\\Desktops]' \
-              "$STAMP" "$STAMP" "$RESOLUTION" "$RESOLUTION" >>"$REG_FILE"
-          fi
-          sed -i -E \
-            -e 's/"ScreenMode"=dword:[0-9a-fA-F]+/"ScreenMode"=dword:00000001/' \
-            -e 's/"CustomCursors"=dword:[0-9a-fA-F]+/"CustomCursors"=dword:00000000/' \
-            "$REG_FILE"
-        fi
-
-        # Three keys, none of which the game can be trusted to set itself. The
-        # Screenmanager pair is the window, and follows the monitor like every
-        # other game here; this stack's display query hands Unity a zero width
-        # it then persists, and `Resolution` 0 ("follow the desktop") makes it
-        # ask that same broken query and fall back to 640x480. Fullscreen must
-        # stay 0: Unity locks the cursor in fullscreen and xwayland-satellite
-        # does not honour the constraint, which freezes the pointer outright.
-        if [ "$APP_ID" = 674940 ] && [ -f "$REG_FILE" ]; then
-          sed -i -E \
-            -e "s/(\"Screenmanager Resolution Width_h182942802\"=dword:)[0-9a-fA-F]+/\1$(printf '%08x' "$WIDTH")/" \
-            -e "s/(\"Screenmanager Resolution Height_h2627697771\"=dword:)[0-9a-fA-F]+/\1$(printf '%08x' "$HEIGHT")/" \
-            -e 's/"Screenmanager Is Fullscreen mode_h3981298716"=dword:[0-9a-fA-F]+/"Screenmanager Is Fullscreen mode_h3981298716"=dword:00000000/' \
-            -e 's/"Resolution_h2981718891"=dword:[0-9a-fA-F]+/"Resolution_h2981718891"=dword:00000026/' \
-            "$REG_FILE"
-        fi
-
-        PC_CONFIG=
-        if [ "$APP_ID" = 32440 ]; then
-          PC_CONFIG=$(find "$PREFIX/drive_c/users/steamuser/AppData/Local" \
-            -type f -name pcconfig.txt -print -quit 2>/dev/null || true)
-        fi
-        if [ -n "$PC_CONFIG" ] && [ -f "$PC_CONFIG" ]; then
-          chmod u+w "$PC_CONFIG"
-          sed -i -E \
-            -e "s/^ScreenWidth[[:space:]]+[0-9]+/ScreenWidth            ''$WIDTH/" \
-            -e "s/^ScreenHeight[[:space:]]+[0-9]+/ScreenHeight           ''$HEIGHT/" \
-            -e "s/^WindowWidth[[:space:]]+[0-9]+/WindowWidth            ''$WIDTH/" \
-            -e "s/^WindowHeight[[:space:]]+[0-9]+/WindowHeight           ''$HEIGHT/" \
-            -e "s/^WindowLeft[[:space:]]+[0-9]+/WindowLeft             0/" \
-            -e "s/^WindowTop[[:space:]]+[0-9]+/WindowTop              0/" \
-            -e "s/^Widescreen[[:space:]]+[0-9]+/Widescreen             1/" \
-            "$PC_CONFIG"
-          chmod u-w "$PC_CONFIG"
-        fi
 
         ${pkgs.util-linux}/bin/setsid \
           ${steam-game-watch}/bin/steam-game-watch "$APP_ID" "$LOCK" \
@@ -967,69 +854,6 @@
           text = ''
             // Venus can lose CS2's player-occlusion query pool during match load.
             r_csgo_player_occlusion_query 0
-          '';
-        };
-        "${steamRel}/compatibilitytools.d/Box64-StickFight/compatibilitytool.vdf".text = ''
-          "compatibilitytools"
-          {
-            "compat_tools"
-            {
-              "box64_stickfight"
-              {
-                "install_path" "."
-                "display_name" "Box64 Stick Fight"
-                "from_oslist" "windows"
-                "to_oslist" "linux"
-              }
-            }
-          }
-        '';
-        "${steamRel}/compatibilitytools.d/Box64-StickFight/toolmanifest.vdf".text = ''
-          "manifest"
-          {
-            "commandline" "/proton run"
-            "commandline_getnativepath" "/proton getnativepath"
-            "commandline_getcompatpath" "/proton getcompatpath"
-            "commandline_waitforexitandrun" "/proton waitforexitandrun"
-          }
-        '';
-        "${steamRel}/compatibilitytools.d/Box64-StickFight/proton" = {
-          executable = true;
-          text = ''
-            #!/bin/sh
-            set -eu
-
-            ACTION=''${1:-run}
-            [ "$#" -eq 0 ] || shift
-            case "$ACTION" in
-              getnativepath|getcompatpath)
-                printf '%s\n' "''${1:-}"
-                exit 0
-                ;;
-              run|waitforexitandrun)
-                ;;
-              *)
-                exit 2
-                ;;
-            esac
-            [ "$#" -gt 0 ]
-            GAME=$1
-            export MESA_LOADER_DRIVER_OVERRIDE=zink
-            export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.aarch64.json
-            PROTON=${steam}/steamapps/common/Proton\ 10.0/files
-            export WINEPREFIX=${steam}/steamapps/compatdata/674940/pfx
-            export WINEDEBUG=-all
-            export WINEDLLPATH="$PROTON/lib/vkd3d:$PROTON/lib/wine"
-            export LD_LIBRARY_PATH="$PROTON/lib/x86_64-linux-gnu:$PROTON/lib/i386-linux-gnu:${x86-libgcc}/lib:/usr/lib64:/usr/lib:''${LD_LIBRARY_PATH:-}"
-            unset LD_PRELOAD
-            export SteamAppId=674940
-            export SteamGameId=674940
-            export BOX64_DYNAREC_STRONGMEM=1
-            export BOX64_DYNAREC_BIGBLOCK=0
-            export BOX64_NOGTK=1
-
-            exec /usr/local/bin/box64 "$PROTON/bin/wine" \
-              "$GAME" -force-d3d9 -popupwindow -screen-fullscreen 0
           '';
         };
       };
