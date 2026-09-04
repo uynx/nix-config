@@ -76,11 +76,13 @@
       # the one entry the updater could not fix -- which is the exact failure
       # this exists to prevent.
       #
-      # Resolution happens in a throwaway container off the Containerfile's own
-      # base image, never in the built one. The built container is usually
-      # missing *because* a pin went stale, so keying on it made this skip
-      # itself at the one moment it was needed. Like `nix flake update`, this
-      # only rewrites the file; reb's rebPostSwitch hook builds from it after.
+      # Resolution prefers the built container, which already holds the repo
+      # metadata and answers in seconds, and falls back to a throwaway off the
+      # Containerfile's own base image when there is no container. It must not
+      # *require* one: the container is usually missing precisely because a pin
+      # went stale, so keying on it made this skip itself at the one moment it
+      # was needed. Like `nix flake update`, this only rewrites the file; reb's
+      # rebPostSwitch hook builds from it after.
       update-steam-asahi-pins = pkgs.writeShellScriptBin "update-steam-asahi-pins" ''
         set -eu
 
@@ -131,37 +133,59 @@
 
         # RPM forbids a dash in version and release, so dropping the arch
         # suffix and then the last two dash-fields leaves exactly the name.
+        # Flattened to one line, not left newline-separated: this is
+        # interpolated into the double-quoted `sh -c` body below, where a
+        # newline is a command separator rather than an argument separator.
+        # Left as-is, dnf receives the first name and the inner shell tries to
+        # run the other 33 as commands -- which reads as 33 retired packages.
         NAMES=$(
           printf '%s\n' "$PINS" \
             | ${pkgs.gnused}/bin/sed -e 's/\.[^.]*$//' -e 's/-[^-]*-[^-]*$//' \
-            | ${pkgs.coreutils}/bin/sort -u
+            | ${pkgs.coreutils}/bin/sort -u \
+            | ${pkgs.coreutils}/bin/tr '\n' ' '
         )
-
-        # --rm cannot reap a container whose client the outer timeout killed,
-        # so the name plus this trap is what actually reclaims it.
-        QC=steam-asahi-pinquery-$$
-        trap '$DOCKER rm -f "$QC" >/dev/null 2>&1 || true' EXIT
 
         # Unquoted $NAMES on purpose: the name list is the argument vector, and
         # no package name contains whitespace.
         # %{version}-%{release}, not %{evr}: evr prefixes the epoch that the
         # pins omit, and NetworkManager (epoch 1) then never matches itself.
         # --arch keeps --latest-limit off the .src RPMs, which sort newest.
-        # dnf keeps its default timeout/retries here on purpose, against the
-        # usual rule of bounding a network tool by its own options. Measured
-        # 2026-09-03: --setopt=timeout=60 --setopt=retries=2 loaded the coprs
-        # but not the Fedora base repos, and dnf still exited 0, so 33 of 34
-        # pins came back as retired -- a partial answer, which is worse than
-        # none because the empty-LATEST path below never fires on it. The
-        # mirrors this machine draws need dnf's full retry budget. The outer
-        # timeout plus the trap above is the bound instead.
-        LATEST=$(${pkgs.coreutils}/bin/timeout 900 $DOCKER run --rm --name "$QC" "$REPO@$NEW_BASE" sh -c "
-          dnf install -y 'dnf5-command(copr)' >/dev/null 2>&1 &&
-          dnf copr enable -y @asahi/fedora-remix-scripts >/dev/null 2>&1 &&
-          dnf copr enable -y @asahi/steam >/dev/null 2>&1 &&
-          dnf -q repoquery --available --arch aarch64,noarch --latest-limit 1 \
-            --qf '%{name} %{name}-%{version}-%{release}.%{arch}\n' $NAMES
-        " 2>/dev/null || true)
+        # Offline, dnf retries each unreachable mirror on its own schedule, so
+        # the setopts make it give up and exit into the empty-LATEST path below;
+        # the outer timeout is the backstop for a stall dnf does not bound.
+        #
+        # The two branches spell the query out separately rather than sharing a
+        # variable: one is re-parsed by an inner `sh -c` and the other is not,
+        # so a single string cannot be quoted correctly for both.
+        #
+        # The built container already has the metadata cached, so asking it
+        # takes seconds; the throwaway has to install the copr plugin and pull
+        # the whole repomd set first, which is minutes. Pay that only on the
+        # bootstrap path this fallback exists to rescue. stdin is redirected
+        # because `distrobox enter` passes --interactive unconditionally and
+        # would hang the subshell.
+        if $DOCKER container inspect steam-asahi >/dev/null 2>&1; then
+          LATEST=$(${pkgs.coreutils}/bin/timeout 240 \
+            ${pkgs.distrobox}/bin/distrobox enter --no-tty --no-workdir steam-asahi -- \
+            dnf -q repoquery --available --arch aarch64,noarch --latest-limit 1 \
+            --setopt=timeout=30 --setopt=retries=3 \
+            --qf '%{name} %{name}-%{version}-%{release}.%{arch}\n' $NAMES \
+            < /dev/null 2>/dev/null || true)
+        else
+          # --rm cannot reap a container whose client the outer timeout killed,
+          # so the name plus this trap is what actually reclaims it.
+          QC=steam-asahi-pinquery-$$
+          trap '$DOCKER rm -f "$QC" >/dev/null 2>&1 || true' EXIT
+
+          LATEST=$(${pkgs.coreutils}/bin/timeout 900 $DOCKER run --rm --name "$QC" "$REPO@$NEW_BASE" sh -c "
+            dnf install -y 'dnf5-command(copr)' >/dev/null 2>&1 &&
+            dnf copr enable -y @asahi/fedora-remix-scripts >/dev/null 2>&1 &&
+            dnf copr enable -y @asahi/steam >/dev/null 2>&1 &&
+            dnf -q repoquery --available --arch aarch64,noarch --latest-limit 1 \
+              --setopt=timeout=30 --setopt=retries=3 \
+              --qf '%{name} %{name}-%{version}-%{release}.%{arch}\n' $NAMES
+          " 2>/dev/null || true)
+        fi
 
         # An unreachable mirror returns nothing, which is indistinguishable from
         # "no package resolved" further down and would report all 34 pins as
