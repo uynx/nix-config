@@ -36,9 +36,16 @@
         }
 
         CONTAINER=steam-asahi
-        IMAGE=localhost/steam-asahi:44
         CFILE=Containerfile
         INI=distrobox.ini
+
+        # Read out of the Containerfile, never restated: a Fedora bump then moves
+        # the image tag and every NEVRA match below in one edit. The dot is what
+        # keeps this off the `fc116` sitting inside the base image's digest.
+        REL=$(${pkgs.gnugrep}/bin/grep -om1 '\.fc[0-9][0-9]*' \
+          ${config.home.homeDirectory}/nix-config/steam-asahi/Containerfile \
+          | ${pkgs.gnused}/bin/sed 's/\.fc//')
+        IMAGE=localhost/steam-asahi:$REL
       '';
       steam-asahi-doctor = pkgs.writeShellScriptBin "steam-asahi-doctor" ''
         set -eu
@@ -54,9 +61,9 @@
         # Read out of the Containerfile rather than restated: a second copy of
         # the NEVRA list is one more thing to edit on every Fedora bump. Stops
         # at the first `dnf clean all` so only the base install list is read.
-        ${pkgs.gawk}/bin/awk '
+        ${pkgs.gawk}/bin/awk -v rel="fc$REL" '
           /dnf install -y/ { f = 1 }
-          f && /fc44/ { gsub(/['"'"' \\&]/, ""); print }
+          f && $0 ~ rel { gsub(/['"'"' \\&]/, ""); print }
           /dnf clean all/ { exit }
         ' "$SOURCE/Containerfile" \
           | ${pkgs.findutils}/bin/xargs \
@@ -92,7 +99,11 @@
         # Repo, release and digest are read back out of the Containerfile so
         # there is no second copy of any of them to keep in sync.
         REPO=$(${pkgs.gnused}/bin/sed -n 's|^FROM \([^@:]*\).*|\1|p' "$FILE" | ${pkgs.coreutils}/bin/head -1)
-        RELEASE=$(${pkgs.gnugrep}/bin/grep -om1 'fc[0-9][0-9]*' "$FILE" | ${pkgs.gnused}/bin/sed 's/fc//')
+        # The dot is load-bearing: it is what makes this match the `.fc44` of an
+        # RPM release field and not the bare `fc116` that sat inside the base
+        # image's sha256 digest, which `grep -m1` reached first -- resolving the
+        # release to a Fedora that does not exist and failing the pull below.
+        RELEASE=$(${pkgs.gnugrep}/bin/grep -om1 '\.fc[0-9][0-9]*' "$FILE" | ${pkgs.gnused}/bin/sed 's/\.fc//')
         OLD_BASE=$(${pkgs.gnused}/bin/sed -n 's|^FROM .*@\(sha256:[0-9a-f]*\).*|\1|p' "$FILE" | ${pkgs.coreutils}/bin/head -1)
 
         printf 'steam-asahi pins\n'
@@ -102,8 +113,11 @@
         # last month resolves to nothing today and takes the whole image with
         # it. It has to be re-resolved before anything else, and the pull is
         # not extra work: the query container below needs the image anyway.
-        if ! ${pkgs.coreutils}/bin/timeout 600 $DOCKER pull -q "$REPO:$RELEASE" >/dev/null 2>&1; then
-          printf '  %s\n' "could not pull $REPO:$RELEASE -- pins left untouched, rerun when back online"
+        # Docker's own reason is printed rather than swallowed: every failure
+        # here used to read as "offline", which sent the last one chasing the VPN
+        # when the tag simply did not exist.
+        if ! ERR=$(${pkgs.coreutils}/bin/timeout 600 $DOCKER pull -q "$REPO:$RELEASE" 2>&1 >/dev/null); then
+          printf '  %s\n' "could not pull $REPO:$RELEASE -- pins left untouched" "$ERR"
           exit 0
         fi
         NEW_BASE=$($DOCKER image inspect "$REPO:$RELEASE" \
@@ -120,9 +134,9 @@
         fi
 
         PINS=$(
-          ${pkgs.gawk}/bin/awk '
+          ${pkgs.gawk}/bin/awk -v rel="fc$RELEASE" '
             /dnf install -y/ { f = 1 }
-            f && /fc44/ {
+            f && $0 ~ rel {
               line = $0
               gsub(/['"'"' \\&]/, "", line)
               if (!seen[line]++) print line
@@ -460,7 +474,13 @@
         # propagate a loop mount made inside it.
         ROOTFS=/home/uynx/.local/share/steam-asahi/ArchLinux.ero
         if [ ! -e "$ROOTFS" ]; then
-          ${pkgs.curl}/bin/curl -fsSL --connect-timeout 10 -o "$ROOTFS.part" \
+          # --speed-limit/--speed-time rather than --max-time: this is a
+          # multi-GB image, so a wall-clock bound would kill a healthy slow
+          # download. Stalls are what need catching, and a stalled transfer is
+          # otherwise unbounded.
+          ${pkgs.curl}/bin/curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 10 --speed-limit 1024 --speed-time 60 \
+            -o "$ROOTFS.part" \
             https://rootfs.fex-emu.gg/ArchLinux/2026-08-11/ArchLinux.ero
           echo "b035dcfe31a3d8e7ee497f2809caa11bf3a85bc68d707c7621d7433839d19ff2  $ROOTFS.part" \
             | ${pkgs.coreutils}/bin/sha256sum -c -
