@@ -280,12 +280,12 @@
         ]
       },
       "locked": {
-        "lastModified": 1789047607,
-        "narHash": "sha256-TvkqeCjWyQvQs7jZ/2WcOWF1GMSgKtAP3qrw7eKpp1k=",
-        "rev": "f7f333f04ff6e2f94f955642a1b4956d4fcd3010",
-        "revCount": 7234,
+        "lastModified": 1789320570,
+        "narHash": "sha256-1Js4AJiWLV7U1SF3ok0J2tKbBEJYE5YpElGU+7fMbfo=",
+        "rev": "87b3c74df02a2b2e691a24f3c82774f48a70c1bd",
+        "revCount": 7271,
         "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/nix-community/home-manager/0.1.7234%2Brev-f7f333f04ff6e2f94f955642a1b4956d4fcd3010/01a08b8c-e97c-7dc0-9a20-4f124a04ad7b/source.tar.gz"
+        "url": "https://api.flakehub.com/f/pinned/nix-community/home-manager/0.1.7271%2Brev-87b3c74df02a2b2e691a24f3c82774f48a70c1bd/01a09bd2-3639-7a43-a035-336d57ff738b/source.tar.gz"
       },
       "original": {
         "type": "tarball",
@@ -410,11 +410,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1788680125,
-        "narHash": "sha256-amGSoDobwmp4CFvCn841ws2iuitus+HUJdD/gKgsrJA=",
+        "lastModified": 1789286446,
+        "narHash": "sha256-xVstyCdg0DpzjyrEacm72VJAIP9DMhfWJdPDzhWxHuo=",
         "owner": "nix-community",
         "repo": "nix-index-database",
-        "rev": "116ad1c2adb642405ef8916f6a94c8626f971344",
+        "rev": "a74e173407559083a412ea89a1cc58ea389c3b65",
         "type": "github"
       },
       "original": {
@@ -651,11 +651,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1788873411,
-        "narHash": "sha256-PEcPDc5QRRlzYYGQuGuh7OMMLZ1TC5hLHt3whFBRSS0=",
+        "lastModified": 1789172534,
+        "narHash": "sha256-LV26WEThZ7U+L274lSY1xNOmxTb8Y9yrE3mOR6CAOZg=",
         "owner": "NotAShelf",
         "repo": "nvf",
-        "rev": "4771b6b78c203c090799ca6984d73c54e77228d6",
+        "rev": "9c1d99771b443055f5cd428f11b5a4b04c7b7e2e",
         "type": "github"
       },
       "original": {
@@ -672,11 +672,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1788774122,
-        "narHash": "sha256-NQXVvqs3ojipkNqu/G8N+/1mZ2Us1UTv/z5fKL+E6mc=",
+        "lastModified": 1789062087,
+        "narHash": "sha256-XJx9GuwlrLwz4BAFrxJmcAxa0kybSEbu5mWyrdAW09c=",
         "owner": "Sovereign-Engineering",
         "repo": "obscuravpn-client",
-        "rev": "e88126bbbbc6f9a6b8f3abe1d313f95f4ee05bf0",
+        "rev": "0d2a82a238c6ef782749f5a92d2bcd8160436640",
         "type": "github"
       },
       "original": {
