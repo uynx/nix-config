@@ -1,30 +1,30 @@
 {
   "claude-code": {
-    "version": "2.1.280",
+    "version": "2.1.281",
     "hash": {
-      "aarch64-linux": "sha256-kvK0/QXQvc97mg1ODs70oeSzaLKQzY/QfP+aUAE/RaI=",
-      "x86_64-linux": "sha256-HghQPb3zwssNcG0y80CCdziNHHbvEIZz6P5CwbMikls="
+      "aarch64-linux": "sha256-3SezZDik/tFnDNKbrS/aanO2KLbaVUQ+XC9kf+btMo8=",
+      "x86_64-linux": "sha256-Vv49qIRYRl+yfX6Smd3bP+rVV1D7nC3nlfIzte6m3OE="
     }
   },
   "codex": {
-    "version": "0.155.1",
+    "version": "0.156.1",
     "hash": {
-      "aarch64-linux": "sha256-faPnvqbbR1HRuDfwRsnOwIkYrH8FQn3Qtbz2TqbIWWQ=",
-      "x86_64-linux": "sha256-8RDMzdULC+gTC4T0WzFE6ndcIz8ci9gibabucZ1j0gY="
+      "aarch64-linux": "sha256-PKPDqF4YRZTQtmXqkCi8OMSuiWkehu2+79LG9Yl5/LQ=",
+      "x86_64-linux": "sha256-3tmEC6vrUR55c4rnCARK5In7zlDbcAK5Q7MZXPWuaiU="
     }
   },
   "grok": {
-    "version": "1.0.40",
+    "version": "1.0.41",
     "hash": {
-      "aarch64-linux": "sha256-oW0mzwaJLrs+yppwLGXgMaBTQx7U3eOyO+vFipK2EX8=",
-      "x86_64-linux": "sha256-ksmX39EJwGctQNWub70Vg11T/68Sz56hJNIqrvP/I/w="
+      "aarch64-linux": "sha256-fAuMlzr2p44gN/Ge2TAzRxuMXnIvn/BLhrCS4GbmDXQ=",
+      "x86_64-linux": "sha256-nOA+0j4W6gEHK0SWJj1iE6J4meHj4QfwCNNu34LnBAc="
     }
   },
   "kimi": {
-    "version": "2.0.2",
+    "version": "2.1.1",
     "hash": {
-      "aarch64-linux": "sha256-YxW46GpHSL8JZXMgsr6FaycjTDaPcpVIKyTqOvQoiwU=",
-      "x86_64-linux": "sha256-NkpzehEzTtX9E8hSEWr5FnO7xsESmMLd9UIE9O3R4iA="
+      "aarch64-linux": "sha256-i8wKImeg7LH/SMrShPfjZFKKAVmPONaW7BuqawaaiMg=",
+      "x86_64-linux": "sha256-ZvR1NuQLArsdV3zdMkdo9z05uLlHLgyhQOc9jiJc194="
     }
   },
   "opencode": {
@@ -35,10 +35,10 @@
     }
   },
   "cursor-agent": {
-    "version": "2026.09.18-9a7762b",
+    "version": "2026.09.23-86fc751",
     "hash": {
-      "aarch64-linux": "sha256-IQ1Y+FD0YW5PJl/3AGxVjVoqAI/OPiv4oBBcJa40VqA=",
-      "x86_64-linux": "sha256-sTCPWi/AVFi52JZnUphrsjqXG7zGfIQsHflMS4Eyutk="
+      "aarch64-linux": "sha256-ONFILJRRcpJueAIG/OjMUcZ91PlhYrzsaAkDqnDYBBc=",
+      "x86_64-linux": "sha256-dA3Z1uta7DbKkOrt+f1eLEic1nTWm1FHs8JnDwLZd20="
     }
   }
 }
