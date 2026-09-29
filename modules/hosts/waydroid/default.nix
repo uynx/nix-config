@@ -12,6 +12,13 @@
           ...
         }:
         let
+          pins = lib.importJSON ./pins.json;
+          image =
+            part:
+            pkgs.runCommand "waydroid-${part}.img" { } ''
+              ${lib.getExe pkgs.unzip} -p ${pkgs.fetchurl pins.${part}} ${part}.img >$out
+            '';
+
           launch = pkgs.writeShellScriptBin "launch-waydroid" ''
             until systemctl is-active --quiet waydroid-container; do
               sleep 2
@@ -33,26 +40,7 @@
         {
           imports = [ "${modulesPath}/virtualisation/qemu-vm.nix" ];
 
-          boot.kernelPatches = [
-            {
-              name = "iptables-legacy-for-android-netd";
-              patch = null;
-              structuredExtraConfig = with lib.kernel; {
-                NETFILTER_XTABLES_LEGACY = yes;
-                IP_NF_IPTABLES_LEGACY = module;
-                IP6_NF_IPTABLES_LEGACY = module;
-              };
-            }
-          ];
-
-          boot.kernelModules = [
-            "ip_tables"
-            "iptable_filter"
-            "iptable_nat"
-            "iptable_mangle"
-            "iptable_raw"
-            "ip6_tables"
-          ];
+          boot.kernelPackages = pkgs.linuxPackages_latest;
 
           virtualisation = {
             waydroid.enable = true;
@@ -60,6 +48,7 @@
             cores = 4;
             diskSize = 16384;
             graphics = true;
+            qemu.enableSharedMemory = true;
 
             qemu.networkingOptions = lib.mkForce [
               "-netdev passt,id=net0,path=${pkgs.passt}/bin/passt,tcp-ports=2222:22"
@@ -76,17 +65,17 @@
 
           systemd.services = {
             waydroid-image = {
-              description = "Fetch the Waydroid Android image on first boot";
+              description = "Point Waydroid at the pinned Android images";
               wantedBy = [ "multi-user.target" ];
               before = [ "waydroid-container.service" ];
-              after = [ "network-online.target" ];
-              wants = [ "network-online.target" ];
               serviceConfig = {
                 Type = "oneshot";
                 RemainAfterExit = true;
               };
               script = ''
-                [ -d /var/lib/waydroid/images ] || ${pkgs.waydroid}/bin/waydroid init -s GAPPS
+                grep -qx 'images_path = /etc/waydroid-extra/images' /var/lib/waydroid/waydroid.cfg 2>/dev/null \
+                  || ${pkgs.waydroid}/bin/waydroid init -f
+                rm -rf /var/lib/waydroid/images
               '';
             };
 
@@ -140,6 +129,10 @@
           };
 
           hardware.graphics.enable = true;
+          environment.etc = lib.genAttrs [ "system" "vendor" ] (part: {
+            target = "waydroid-extra/images/${part}.img";
+            source = image part;
+          });
           environment.systemPackages = [ pkgs.dnsmasq ];
 
           users.users.android = {
