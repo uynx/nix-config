@@ -23,11 +23,16 @@
             2>/dev/null || true
         }
 
+        VM_APPS='${builtins.toJSON (lib.mapAttrsToList (_: a: lib.toLower a.name) (config.x86Apps or { }))}'
+        VM_APP='$c == "steam" or ($c | test("^steam_app_[0-9]+$")) or ($c | IN($ids[]))'
+
+        is_vm_app() {
+          ${J} -n -e --argjson ids "$VM_APPS" --arg c "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" "$VM_APP" >/dev/null
+        }
+
         any_steam_window() {
-          ${N} msg -j windows 2>/dev/null | ${J} -e '
-            any(.[]; ((.app_id // "") | ascii_downcase) as $c
-                     | $c == "steam" or ($c | test("^steam_app_[0-9]+$")))
-          ' >/dev/null 2>&1
+          ${N} msg -j windows 2>/dev/null | ${J} -e --argjson ids "$VM_APPS" \
+            "any(.[]; ((.app_id // \"\") | ascii_downcase) as \$c | $VM_APP)" >/dev/null 2>&1
         }
 
         CONTAINER=steam-asahi
@@ -268,6 +273,32 @@
       steam-asahi-stop = pkgs.writeShellScriptBin "steam-asahi-stop" ''
         set -eu
         ${shellHelpers}
+
+        if [ "''${1:-}" = --closed ]; then
+          is_vm_app "$3" || exit 0
+          for _ in $(${pkgs.coreutils}/bin/seq 1 20); do
+            ${N} msg -j windows | ${J} -e --argjson id "$2" 'any(.[]; .id == $id)' >/dev/null || break
+            sleep 0.5
+          done
+          LC=$(printf '%s' "$3" | tr '[:upper:]' '[:lower:]')
+          [ -z "$(window_id "$LC")" ] || exit 0
+          case "$LC" in
+            ${
+              lib.concatStrings (
+                lib.mapAttrsToList (bin: a: ''
+                  "${lib.toLower a.name}") ${pkgs.procps}/bin/pkill -f 'muvm .*/x86-apps/${bin}/' ;;
+                '') (config.x86Apps or { })
+              )
+            }*) ;;
+          esac
+          [ "''${4:-}" = quit ] || exit 0
+          for _ in $(${pkgs.coreutils}/bin/seq 1 20); do
+            ${pkgs.procps}/bin/pgrep -f 'muvm .*/x86-apps/' >/dev/null || break
+            any_steam_window && exit 0
+            sleep 0.5
+          done
+          any_steam_window && exit 0
+        fi
 
         RUNTIME_DIR=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
         KEEP_VM=0

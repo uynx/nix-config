@@ -80,16 +80,12 @@
             set -eu
 
             N=${lib.getExe pkgs.niri}
+            J=${lib.getExe pkgs.jq}
             ACTIVE=$($N msg -j focused-window 2>/dev/null || echo '{}')
-            APP=$(printf '%s' "$ACTIVE" | ${lib.getExe pkgs.jq} -r '.app_id // ""' 2>/dev/null || true)
-            case "$APP" in
-              steam|Steam|steam_app_[0-9]*)
-                if command -v steam-asahi-stop >/dev/null 2>&1; then
-                  exec steam-asahi-stop
-                fi
-                ;;
-            esac
-            exec $N msg action close-window
+            ID=$(printf '%s' "$ACTIVE" | $J -r '.id // empty')
+            APP=$(printf '%s' "$ACTIVE" | $J -r '.app_id // ""')
+            $N msg action close-window
+            command -v steam-asahi-stop >/dev/null && [ -n "$ID" ] && exec steam-asahi-stop --closed "$ID" "$APP" "$@"
           '')
         ];
       };
