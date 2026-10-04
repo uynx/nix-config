@@ -26,7 +26,12 @@ in
           hyperfine
           bandwhich
           socat
-          nh
+          (nh.override {
+            # nom 2.2.0 can't parse Determinate Nix's 5-digit activity and result types (10111, 10113) and floods the screen.
+            nix-output-monitor = writeShellScriptBin "nom" ''
+              ${lib.getExe gnugrep} --line-buffered -avE '"type":[0-9]{5}' | exec ${lib.getExe nix-output-monitor} "$@"
+            '';
+          })
           nvd
           dash
         ]
