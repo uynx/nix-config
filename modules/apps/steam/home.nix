@@ -603,6 +603,11 @@
         exec ${steam-asahi-run}/bin/steam-asahi-run "$APP_ID"
       '';
 
+      steam-game-icon = pkgs.writeShellApplication {
+        name = "steam-game-icon";
+        text = builtins.readFile ./game-icon.sh;
+      };
+
       steam-game-entries = pkgs.writeShellScriptBin "steam-game-entries" ''
         set -eu
 
@@ -639,7 +644,7 @@
             "Name=$NAME" \
             'GenericName=Steam Game' \
             "Exec=${steam-launch}/bin/steam-launch $APP_ID" \
-            'Icon=steam' \
+            "Icon=$(${steam-game-icon}/bin/steam-game-icon "$STEAM_ROOT" "$APP_ID")" \
             'Terminal=false' \
             'Categories=Game;' \
             "X-Steam-AppID=$APP_ID" \
@@ -676,6 +681,8 @@
         ${steam-asahi-bootstrap}/bin/steam-asahi-bootstrap
         or echo "steam-asahi container rebuild failed -- run steam-asahi-bootstrap by hand"
       '';
+
+      xdg.dataFile."icons/hicolor/scalable/apps/steam.svg".source = ./steam.svg;
 
       xdg.desktopEntries.steam = {
         name = "Steam";
