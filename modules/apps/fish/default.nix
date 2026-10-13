@@ -62,6 +62,14 @@ in
                 write disjoint files; any failure aborts before relocking.
               '';
             };
+            rebSnapshot = lib.mkOption {
+              type = lib.types.lines;
+              default = "";
+              description = ''
+                Fish run by `reb` before it commits. Copies live GUI settings back
+                into the repo. `$hostname` names this machine's file.
+              '';
+            };
             rebPostSwitch = lib.mkOption {
               type = lib.types.lines;
               default = "";
@@ -83,6 +91,16 @@ in
         }:
         let
           inherit (pkgs.stdenv.hostPlatform) isDarwin;
+
+          rebSync = pkgs.writeShellApplication {
+            name = "reb-sync";
+            runtimeInputs = with pkgs; [
+              git
+              openssh
+              coreutils
+            ];
+            text = builtins.readFile ./reb-sync.sh;
+          };
 
           updateTools = lib.optionalString (config.shellHooks.update != [ ]) ''
             if test (count $argv) -eq 0
@@ -122,6 +140,16 @@ in
                 end
                 if test (count $argv) -gt 0; set target $argv[1]; end
 
+                ${config.shellHooks.rebSnapshot}
+
+                ${rebSync}/bin/reb-sync pull $repo
+                if test $status -eq 3
+                    ${rebSync}/bin/reb-sync push $repo $target 3
+                    echo "Your settings are saved, but they clash with a newer change. Nothing was changed on this computer."
+                    echo "Tell your LLM: fix the conflict-$target branch in nix-config."
+                    return 1
+                end
+
                 set -l desktopFile $repo/modules/hosts/$target/desktop
                 set -l oldDesktop
                 if set -q flip[1]
@@ -148,10 +176,11 @@ in
                         git -C $repo commit -q -m "rebuild "(date '+%Y-%m-%d %H:%M:%S')
                         echo "Committed as "(git -C $repo rev-parse --short HEAD)
                     end
+                    ${rebSync}/bin/reb-sync push $repo $target 0
                     test $verb = boot; and systemctl reboot
                 else
                     set -q flip[1]; and echo $oldDesktop > $desktopFile
-                    echo "Rebuild failed. Changes are staged but not committed."
+                    echo "Rebuild failed. Nothing was pushed."
                     return 1
                 end
               '';
