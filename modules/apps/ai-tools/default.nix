@@ -265,11 +265,18 @@
                 {
                   ".claude/settings.json" = "claude-settings.json";
                   ".codex/config.toml" = "codex-config.toml";
+                  ".codex/hooks.json" = "codex-hooks.json";
                   ".gemini/antigravity-cli/settings.json" = "antigravity-cli-settings.json";
                   ".gemini/config/hooks.json" = "agy-hooks.json";
                 }
             )
           );
+          codexHookTrust = lib.hm.dag.entryAfter [ "aiSettings" ] ''
+            PATH="$PATH:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin:/opt/homebrew/bin"
+            if command -v codex >/dev/null && [ -x "${dotfiles}/hooks/codex-hook-trust" ]; then
+              "${dotfiles}/hooks/codex-hook-trust" || true
+            fi
+          '';
         }
         // lib.optionalAttrs isLinux {
           installRollingAiClis = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
