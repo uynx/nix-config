@@ -661,11 +661,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1792408459,
-        "narHash": "sha256-3cESXmZR7pxgwErF+UvTH2IFEiQYLrFi33wN/9L5g9M=",
+        "lastModified": 1792419231,
+        "narHash": "sha256-mK5wH/jXWXdz/pwEezr/lDmJYnPM5rzuPTNVmVA9yZU=",
         "owner": "Sovereign-Engineering",
         "repo": "obscuravpn-client",
-        "rev": "30c311c1ac68dcbf391ddc04318fd6e30f0c0511",
+        "rev": "85ef7e2692dc811a023360f08865bfb90815649c",
         "type": "github"
       },
       "original": {
