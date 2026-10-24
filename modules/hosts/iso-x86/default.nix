@@ -26,6 +26,10 @@
 
           programs.nix-ld.enable = true;
 
+          users.users.root.openssh.authorizedKeys.keys = [
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEUYRYdgXB3O1EvWT1v9pohkK5ylBjpw2aBDViQTia7c"
+          ];
+
           environment.systemPackages =
             with pkgs;
             [
