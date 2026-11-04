@@ -53,6 +53,19 @@
           set -l exe (path dirname (path resolve (command -v noctalia)))/.noctalia-wrapped
           set -l palette (path resolve ~/.config/noctalia/palettes/Flexoki.json)
           set -l stamp ~/.local/state/noctalia-palette
+          # noctalia saves its computed lock layout to settings.toml, which then overrides config.toml's lock widgets.
+          set -l state ~/.local/state/noctalia/settings.toml
+          if test -f $state
+              set -l keep 1
+              set -l out
+              for l in (cat $state)
+                  if string match -qr '^\s*\[' -- $l
+                      string match -qr '^\s*\[+"?lockscreen_widgets' -- $l; and set keep 0; or set keep 1
+                  end
+                  test $keep = 1; and set -a out $l
+              end
+              printf '%s\n' $out >$state
+          end
           if type -q niri; and niri msg version >/dev/null 2>&1
               # comm is truncated (".noctalia-wrapp", v4's noctalia-qs ".quickshell-wra"), so judge each by its exe.
               for p in (pgrep -x .noctalia-wrapp) (pgrep -x .quickshell-wra)
