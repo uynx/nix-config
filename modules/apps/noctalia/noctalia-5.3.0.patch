@@ -1,3 +1,243 @@
+diff --git a/src/app/application_ui.cpp b/src/app/application_ui.cpp
+index c13be23..dc78ebf 100644
+--- a/src/app/application_ui.cpp
++++ b/src/app/application_ui.cpp
+@@ -628,6 +628,7 @@ void Application::initPanelManagerAndPanels() {
+       .accounts = m_accountsService.get(),
+       .thumbnails = &m_thumbnailService,
+       .asyncTextures = &m_asyncTextureCache,
++      .keyboardBacklight = m_keyboardBacklightService.get(),
+   });
+   ControlCenterPanel* controlCenterPanelPtr = controlCenterPanel.get();
+   m_panelManager.registerPanel("control-center", std::move(controlCenterPanel));
+diff --git a/src/shell/control_center/control_center_panel.cpp b/src/shell/control_center/control_center_panel.cpp
+index b5634ee..0dd0a8e 100644
+--- a/src/shell/control_center/control_center_panel.cpp
++++ b/src/shell/control_center/control_center_panel.cpp
+@@ -67,7 +67,7 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
+   m_tabs[tabIndex(TabId::Network)] =
+       std::make_unique<NetworkTab>(services.network, services.networkSecrets, services.externalIp, services.modem);
+   m_tabs[tabIndex(TabId::Bluetooth)] = std::make_unique<BluetoothTab>(services.bluetooth, services.bluetoothAgent);
+-  m_tabs[tabIndex(TabId::Monitor)] = std::make_unique<MonitorTab>(services.brightness, services.config);
++  m_tabs[tabIndex(TabId::Monitor)] = std::make_unique<MonitorTab>(services.brightness, services.config, services.keyboardBacklight);
+   m_tabs[tabIndex(TabId::System)] = std::make_unique<SystemTab>(services.sysmon);
+   m_tabs[tabIndex(TabId::ScreenTime)] = std::make_unique<ScreenTimeTab>(services.screenTime);
+   m_tabs[tabIndex(TabId::Power)] = std::make_unique<PowerTab>(services.upower, services.powerProfiles);
+diff --git a/src/shell/control_center/control_center_services.h b/src/shell/control_center/control_center_services.h
+index b86744f..86abc4e 100644
+--- a/src/shell/control_center/control_center_services.h
++++ b/src/shell/control_center/control_center_services.h
+@@ -19,6 +19,7 @@ class HttpClient;
+ class IdleInhibitor;
+ class INetworkService;
+ class IpcService;
++class KeyboardBacklightService;
+ class ModemManagerService;
+ class MprisService;
+ class NetworkSecretAgent;
+@@ -75,6 +76,7 @@ struct ControlCenterServices {
+   AccountsService* accounts = nullptr;
+   ThumbnailService* thumbnails = nullptr;
+   AsyncTextureCache* asyncTextures = nullptr;
++  KeyboardBacklightService* keyboardBacklight = nullptr;
+ 
+   [[nodiscard]] ShortcutServices shortcutServices() const {
+     return {
+diff --git a/src/shell/control_center/tabs/monitor_tab.cpp b/src/shell/control_center/tabs/monitor_tab.cpp
+index cb0c4b1..201d576 100644
+--- a/src/shell/control_center/tabs/monitor_tab.cpp
++++ b/src/shell/control_center/tabs/monitor_tab.cpp
+@@ -5,6 +5,7 @@
+ #include "render/core/renderer.h"
+ #include "shell/panel/panel_button_style.h"
+ #include "system/brightness_service.h"
++#include "system/keyboard_backlight_service.h"
+ #include "ui/builders.h"
+ #include "ui/controls/scroll_view.h"
+ #include "ui/palette.h"
+@@ -66,8 +67,8 @@ namespace {
+ 
+ } // namespace
+ 
+-MonitorTab::MonitorTab(BrightnessService* brightness, ConfigService* config)
+-    : m_brightness(brightness), m_configService(config) {}
++MonitorTab::MonitorTab(BrightnessService* brightness, ConfigService* config, KeyboardBacklightService* keyboardBacklight)
++    : m_brightness(brightness), m_configService(config), m_keyboardBacklight(keyboardBacklight) {}
+ 
+ std::unique_ptr<Flex> MonitorTab::create() {
+   const float scale = contentScale();
+@@ -158,6 +159,9 @@ void MonitorTab::onClose() {
+   m_cardsScroll = nullptr;
+   m_cardsLayout = nullptr;
+   m_rescanButton = nullptr;
++  m_kbdCard = nullptr;
++  m_kbdSlider = nullptr;
++  m_kbdValue = nullptr;
+   m_cards.clear();
+   m_lastDisplayListKey.clear();
+ }
+@@ -200,6 +204,9 @@ void MonitorTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
+       card.detailsLabel->setMaxWidth(cardInnerWidth);
+     }
+   }
++  if (m_kbdCard != nullptr) {
++    m_kbdCard->setMinWidth(cardWidth);
++  }
+ 
+   m_rootLayout->layout(renderer);
+ }
+@@ -209,6 +216,19 @@ void MonitorTab::doUpdate(Renderer& renderer) {
+ 
+   syncHeaderActions();
+ 
++  if (m_kbdSlider != nullptr && m_keyboardBacklight != nullptr && m_keyboardBacklight->maxBrightness() > 0
++      && !m_kbdSlider->dragging()) {
++    const double level = static_cast<double>(m_keyboardBacklight->brightness()) / m_keyboardBacklight->maxBrightness();
++    if (std::abs(level - m_kbdSlider->value()) >= 0.01) {
++      m_syncingSlider = true;
++      m_kbdSlider->setValue(static_cast<float>(level));
++      m_syncingSlider = false;
++      if (m_kbdValue != nullptr) {
++        m_kbdValue->setText(std::to_string(static_cast<int>(std::lround(level * 100.0))) + "%");
++      }
++    }
++  }
++
+   if (m_brightness == nullptr) {
+     return;
+   }
+@@ -288,6 +308,12 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
+     }
+   }
+   m_cards.clear();
++  if (m_kbdCard != nullptr) {
++    m_cardsLayout->removeChild(m_kbdCard);
++    m_kbdCard = nullptr;
++    m_kbdSlider = nullptr;
++    m_kbdValue = nullptr;
++  }
+ 
+   // Show/hide empty state
+   const bool empty = displays.empty();
+@@ -431,6 +457,82 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
+         }
+     );
+   }
++  addKeyboardCard();
++}
++
++void MonitorTab::addKeyboardCard() {
++  if (m_keyboardBacklight == nullptr || !m_keyboardBacklight->available() || m_cardsLayout == nullptr) {
++  return;
++  }
++  const float scale = contentScale();
++  auto card = ui::column({
++      .out = &m_kbdCard,
++      .configure = [scale, opacity = panelCardOpacity()](Flex& section) {
++        applySectionCardStyle(section, scale, opacity);
++        section.setGap(Style::spaceMd * scale);
++      },
++  });
++  card->addChild(ui::row(
++      {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
++      ui::glyph({
++          .glyph = "keyboard",
++          .glyphSize = Style::fontSizeTitle * scale,
++          .color = colorSpecFromRole(ColorRole::OnSurface),
++      }),
++      ui::label({
++          .text = "Keyboard",
++          .fontSize = Style::fontSizeBody * scale,
++          .fontWeight = FontWeight::Bold,
++          .color = colorSpecFromRole(ColorRole::OnSurface),
++          .flexGrow = 1.0F,
++      })
++  ));
++  const int max = std::max(1, m_keyboardBacklight->maxBrightness());
++  const double current = static_cast<double>(m_keyboardBacklight->brightness()) / max;
++  auto sliderRow = ui::row(
++      {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
++      ui::glyph({
++          .glyph = "brightness-low",
++          .glyphSize = Style::fontSizeTitle * scale,
++          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
++      })
++  );
++  sliderRow->addChild(ui::slider({
++      .out = &m_kbdSlider,
++      .minValue = 0.0F,
++      .maxValue = 1.0F,
++      .step = 0.01F,
++      .value = static_cast<float>(current),
++      .trackHeight = Style::sliderTrackHeight * scale,
++      .thumbSize = Style::sliderThumbSize * scale,
++      .controlHeight = Style::controlHeight * scale,
++      .flexGrow = 1.0F,
++      .onValueChanged =
++          [this](double value) {
++            if (m_syncingSlider || m_keyboardBacklight == nullptr) {
++              return;
++            }
++            const int percent = static_cast<int>(std::lround(value * 100.0));
++            (void)m_keyboardBacklight->setPercent(percent);
++            if (m_kbdValue != nullptr) {
++              m_kbdValue->setText(std::to_string(percent) + "%");
++            }
++          },
++  }));
++  sliderRow->addChild(ui::glyph({
++      .glyph = "brightness-high",
++      .glyphSize = Style::fontSizeTitle * scale,
++      .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
++  }));
++  sliderRow->addChild(ui::label({
++      .out = &m_kbdValue,
++      .text = std::to_string(static_cast<int>(std::lround(current * 100.0))) + "%",
++      .fontSize = Style::fontSizeBody * scale,
++      .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
++      .minWidth = Style::controlHeightLg * scale,
++  }));
++  card->addChild(std::move(sliderRow));
++  m_cardsLayout->addChild(std::move(card));
+ }
+ 
+ void MonitorTab::queueBrightness(const std::string& displayId, float value) {
+diff --git a/src/shell/control_center/tabs/monitor_tab.h b/src/shell/control_center/tabs/monitor_tab.h
+index c9f76e8..4812466 100644
+--- a/src/shell/control_center/tabs/monitor_tab.h
++++ b/src/shell/control_center/tabs/monitor_tab.h
+@@ -12,6 +12,7 @@ class Button;
+ class ConfigService;
+ class Flex;
+ class Glyph;
++class KeyboardBacklightService;
+ class Label;
+ class Renderer;
+ class ScrollView;
+@@ -19,7 +20,7 @@ class Slider;
+ 
+ class MonitorTab : public Tab {
+ public:
+-  MonitorTab(BrightnessService* brightness, ConfigService* config);
++  MonitorTab(BrightnessService* brightness, ConfigService* config, KeyboardBacklightService* keyboardBacklight);
+ 
+   std::unique_ptr<Flex> create() override;
+   std::unique_ptr<Flex> createHeaderActions() override;
+@@ -34,9 +35,14 @@ private:
+   void rebuildCards(Renderer& renderer);
+   void queueBrightness(const std::string& displayId, float value);
+   void flushPendingBrightness(bool force = false);
++  void addKeyboardCard();
+ 
+   BrightnessService* m_brightness = nullptr;
+   ConfigService* m_configService = nullptr;
++  KeyboardBacklightService* m_keyboardBacklight = nullptr;
++  Flex* m_kbdCard = nullptr;
++  Slider* m_kbdSlider = nullptr;
++  Label* m_kbdValue = nullptr;
+ 
+   struct DisplayCard {
+     std::string displayId;
 diff --git a/src/shell/lockscreen/lock_surface.cpp b/src/shell/lockscreen/lock_surface.cpp
 index 20d3098..4896062 100644
 --- a/src/shell/lockscreen/lock_surface.cpp
@@ -346,3 +586,23 @@ index 5824692..80411f0 100644
    std::function<void()> m_onLogin;
    std::function<void()> m_onCycleLayout;
    std::function<void(const std::string&)> m_onPasswordChanged;
+diff --git a/src/system/keyboard_backlight_service.h b/src/system/keyboard_backlight_service.h
+index 0d10b93..3198d34 100644
+--- a/src/system/keyboard_backlight_service.h
++++ b/src/system/keyboard_backlight_service.h
+@@ -27,6 +27,7 @@ public:
+ 
+   void registerIpc(IpcService& ipc);
+   void setChangeCallback(ChangeCallback callback);
++  [[nodiscard]] bool setPercent(int percent);
+ 
+ private:
+   struct Device;
+@@ -34,7 +35,6 @@ private:
+   void rescanDevices();
+   void publishBrightness(const Device& device);
+   [[nodiscard]] bool setBrightness(Device& device, int value);
+-  [[nodiscard]] bool setPercent(int percent);
+   [[nodiscard]] bool adjustBrightness(int delta);
+   [[nodiscard]] bool toggleBrightness();
+ 
