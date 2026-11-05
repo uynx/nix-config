@@ -5,6 +5,31 @@
       _:
       { pkgs, ... }:
       {
+        nixpkgs.overlays = [
+          (_: prev: {
+            noctalia = prev.noctalia.overrideAttrs (
+              old:
+              let
+                patch = ./. + "/lock-keyboard-${old.version}.patch";
+              in
+              {
+                # A noctalia bump without a matching patch drops the lock keyboard instead of failing the build.
+                patches = (old.patches or [ ]) ++ prev.lib.optional (builtins.pathExists patch) patch;
+              }
+            );
+            wvkbd = prev.wvkbd.overrideAttrs (
+              old:
+              let
+                patch = ./. + "/wvkbd-layout-${old.version}.patch";
+              in
+              {
+                # Replaces the "fullwide" layout with a plain US keyboard; the bar button launches only that layout.
+                patches = (old.patches or [ ]) ++ prev.lib.optional (builtins.pathExists patch) patch;
+              }
+            );
+          })
+        ];
+
         systemd = {
           packages = [ pkgs.systemd-lock-handler ];
           user.services = {
@@ -41,7 +66,10 @@
         ...
       }:
       {
-        config.home.packages = [ pkgs.noctalia ];
+        config.home.packages = [
+          pkgs.noctalia
+          pkgs.wvkbd
+        ];
 
         config.xdg.configFile = {
           "noctalia/config.toml".source =
