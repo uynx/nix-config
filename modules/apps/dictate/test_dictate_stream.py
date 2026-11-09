@@ -1,4 +1,4 @@
-import math, os, struct, tempfile, unittest
+import math, os, random, struct, tempfile, unittest
 import dictate_stream
 from dictate_stream import Segmenter, join_phrases
 
@@ -11,6 +11,11 @@ def tone(seconds, amp=4000):
 
 def quiet(seconds):
     return b"\0\0" * int(RATE * seconds)
+
+
+def hiss(seconds, amp=35):
+    rng = random.Random(1)
+    return b"".join(struct.pack("<h", rng.randint(-amp, amp)) for _ in range(int(RATE * seconds)))
 
 
 def feed_all(seg, audio, chunk=3200):
@@ -68,6 +73,16 @@ class Phrases(unittest.TestCase):
         self.assertGreaterEqual(len(out), 2)
         self.assertTrue(all(seconds(p) <= 16 for p in out))
 
+    def test_quiet_speech_over_room_noise_is_kept(self):
+        out = feed_all(Segmenter(), hiss(2) + tone(3, amp=170) + hiss(2))
+        self.assertEqual(len(out), 1)
+        self.assertGreater(seconds(out[0]), 3.0)
+
+    def test_room_noise_alone_produces_nothing(self):
+        seg = Segmenter()
+        self.assertEqual(feed_all(seg, hiss(5)), [])
+        self.assertEqual(seg.flush(), None)
+
     def test_chunks_that_split_a_sample_are_handled(self):
         audio = tone(1) + quiet(1)
         out = feed_all(Segmenter(), audio, chunk=3201)
@@ -96,7 +111,8 @@ class Runner(unittest.TestCase):
             "pw-cli": "true",
             "notify-send": f'echo "$2" >> "{home}/notes"',
             "curl": "cat >/dev/null; echo 'word'",
-            "wtype": f'shift; printf "[%s]" "$*" >> "{home}/typed"',
+            "wtype": f'echo "$*" >> "{home}/wtyped"',
+            "ydotool": f'for a; do :; done; printf "[%s]" "$a" >> "{home}/typed"',
             "wl-copy": f'cat > "{home}/clip"',
         }
         for name, body in stubs.items():
@@ -104,13 +120,15 @@ class Runner(unittest.TestCase):
             with open(path, "w") as f:
                 f.write("#!/bin/sh\n" + body + "\n")
             os.chmod(path, 0o755)
-        old = (os.environ["PATH"], dictate_stream.PIDFILE)
+        old = (os.environ["PATH"], dictate_stream.PIDFILE, dictate_stream.DEBUG)
         os.environ["PATH"], dictate_stream.PIDFILE = bin + ":" + old[0], os.path.join(home, "pid")
+        dictate_stream.DEBUG = os.path.join(home, "no-debug")
         try:
             dictate_stream.main()
         finally:
-            os.environ["PATH"], dictate_stream.PIDFILE = old
+            os.environ["PATH"], dictate_stream.PIDFILE, dictate_stream.DEBUG = old
         read = lambda n: open(os.path.join(home, n)).read() if os.path.exists(os.path.join(home, n)) else ""
+        self.assertEqual(read("wtyped"), "", "wtype maps letters onto Tab and Backspace keycodes")
         return read("typed"), read("clip"), read("notes")
 
     def test_every_phrase_in_the_stream_is_typed_in_order(self):

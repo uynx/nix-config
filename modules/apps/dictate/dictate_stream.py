@@ -1,15 +1,16 @@
-import array, io, math, os, queue, signal, subprocess, sys, threading, wave
+import array, io, math, os, queue, signal, subprocess, sys, threading, time, wave
 from collections import deque
 
 RATE = 16000
 FRAME = 640
 URL = "http://127.0.0.1:8765/v1/audio/transcriptions"
 PIDFILE = "/tmp/whisper-dictate.pid"
+DEBUG = "/tmp/dictate-debug"
 
 
 class Segmenter:
-    def __init__(self, threshold=250, pause=0.6, lead=0.2, minimum=0.15, longest=15.0):
-        self.threshold = threshold
+    def __init__(self, level=60, ratio=3, pause=0.6, lead=0.2, minimum=0.15, longest=15.0):
+        self.level, self.ratio, self.floor = level, ratio, level / ratio
         self.pause, self.lead, self.minimum, self.longest = (round(s * 50) for s in (pause, lead, minimum, longest))
         self.tail = b""
         self.recent = deque(maxlen=self.lead)
@@ -27,7 +28,10 @@ class Segmenter:
 
     def _frame(self, frame):
         samples = array.array("h", frame)
-        loud = math.sqrt(sum(s * s for s in samples) / len(samples)) >= self.threshold
+        rms = math.sqrt(sum(s * s for s in samples) / len(samples))
+        # The floor drops to any quieter frame at once and creeps up slowly, so speech cannot drag it up.
+        self.floor = min(rms, self.floor * 1.002 + 0.01)
+        loud = rms >= max(self.level, self.ratio * self.floor)
         if not self.frames:
             if loud:
                 self.frames, self.voiced, self.quiet = [*self.recent, frame], 1, 0
@@ -53,26 +57,29 @@ def join_phrases(count, text):
     return " " + text if text and count else text
 
 
-def transcribe(pcm):
+def wav_bytes(pcm):
     wav = io.BytesIO()
     with wave.open(wav, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(pcm)
+    return wav.getvalue()
+
+
+def transcribe(pcm):
     done = subprocess.run(
         ["curl", "-sf", "--retry", "5", "--retry-connrefused", "--retry-delay", "1", "--max-time", "30",
          "-F", "file=@-;filename=a.wav", "-F", "response_format=text", URL],
-        input=wav.getvalue(), capture_output=True)
+        input=wav_bytes(pcm), capture_output=True)
     return done.stdout.decode().replace("\n", " ") if done.returncode == 0 else None
 
 
 def type_text(text):
+    # Not wtype: it gives the Nth new character evdev code N, so letters land on Tab or Backspace.
     socket = os.environ.get("YDOTOOL_SOCKET", "/run/ydotoold/socket")
-    typed = subprocess.run(["wtype", "--", text], stderr=subprocess.DEVNULL).returncode == 0
-    if not typed:
-        subprocess.run(["ydotool", "type", "--", text], env={**os.environ, "YDOTOOL_SOCKET": socket},
-                       stderr=subprocess.DEVNULL)
+    subprocess.run(["ydotool", "type", "--key-delay", "6", "--key-hold", "6", "--", text],
+                   env={**os.environ, "YDOTOOL_SOCKET": socket}, stderr=subprocess.DEVNULL)
 
 
 def notify(message):
@@ -109,7 +116,10 @@ def main():
     thread = threading.Thread(target=typist, args=(phrases, said))
     thread.start()
     seg = Segmenter()
+    raw = bytearray() if os.path.isdir(DEBUG) else None
     while chunk := os.read(rec.stdout.fileno(), 3200):
+        if raw is not None:
+            raw += chunk
         for phrase in seg.feed(chunk):
             phrases.put(phrase)
     if last := seg.flush():
@@ -117,6 +127,12 @@ def main():
     phrases.put(None)
     thread.join()
     os.remove(PIDFILE)
+    if raw is not None:
+        stamp = time.strftime("%H%M%S")
+        with open(f"{DEBUG}/{stamp}.wav", "wb") as f:
+            f.write(wav_bytes(bytes(raw)))
+        with open(f"{DEBUG}/{stamp}.txt", "w") as f:
+            f.write(" ".join(said))
     if said:
         subprocess.run(["wl-copy"], input=" ".join(said).encode())
     else:
