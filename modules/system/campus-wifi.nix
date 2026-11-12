@@ -7,16 +7,15 @@
       systemd.services.NetworkManager-ensure-profiles = {
         after = [ "iwd.service" ];
         path = [ config.networking.networkmanager.package ];
-        environment.CAMPUS_WIFI_ROOT = "/";
+        serviceConfig.StateDirectory = "eduroam-profile";
+        # iwd keeps the old password unless NM deletes and re-adds the profile; deleting on every run leaves iwd not autoconnecting.
         preStart = ''
-          rm -f "$CAMPUS_WIFI_ROOT"/etc/NetworkManager/system-connections/{eduroam,uynx}.nmconnection \
-            "$CAMPUS_WIFI_ROOT"/run/NetworkManager/system-connections/uynx.nmconnection \
-            "$CAMPUS_WIFI_ROOT"/var/lib/iwd/uynx.psk
-        '';
-        postStart = ''
-          # A secret-only reload does not refresh iwd's provisioning file.
-          nmcli connection modify --temporary uuid ${config.networking.networkmanager.ensureProfiles.profiles.eduroam.connection.uuid} connection.autoconnect no
-          nmcli connection modify --temporary uuid ${config.networking.networkmanager.ensureProfiles.profiles.eduroam.connection.uuid} connection.autoconnect yes
+          new=$(sha256sum ${config.sops.secrets.eduroam-env.path} | cut -d' ' -f1)
+          old=$(cat "$STATE_DIRECTORY/secret.sha256" 2>/dev/null || true)
+          if [ -n "$old" ] && [ "$old" != "$new" ]; then
+            nmcli connection delete uuid ${config.networking.networkmanager.ensureProfiles.profiles.eduroam.connection.uuid} || true
+          fi
+          echo "$new" > "$STATE_DIRECTORY/secret.sha256"
         '';
       };
       sops.secrets.eduroam-env.restartUnits = [ "NetworkManager-ensure-profiles.service" ];
