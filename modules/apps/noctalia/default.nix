@@ -83,7 +83,8 @@
         config.shellHooks.rebPostSwitch = ''
           set -l exe (path dirname (path resolve (command -v noctalia)))/.noctalia-wrapped
           set -l palette (path resolve ~/.config/noctalia/palettes/Flexoki.json)
-          set -l stamp ~/.local/state/noctalia-palette
+          set -l sig (begin; echo $exe $palette; cat ~/nix-config/modules/apps/noctalia/* 2>/dev/null; end | sha256sum | string split -f1 ' ')
+          set -l stamp ~/.local/state/noctalia-stamp
           # noctalia saves its computed lock layout to settings.toml, which then overrides config.toml's lock widgets.
           set -l state ~/.local/state/noctalia/settings.toml
           if test -f $state
@@ -97,6 +98,11 @@
               end
               printf '%s\n' $out >$state
           end
+          # reb over ssh has no NIRI_SOCKET, so niri looked absent and noctalia never restarted.
+          set -l socks /run/user/(id -u)/niri.*.sock
+          if not set -q NIRI_SOCKET; and set -q socks[1]
+              set -x NIRI_SOCKET $socks[1]
+          end
           if type -q niri; and niri msg version >/dev/null 2>&1
               # comm is truncated (".noctalia-wrapp", v4's noctalia-qs ".quickshell-wra"), so judge each by its exe.
               for p in (pgrep -x .noctalia-wrapp) (pgrep -x .quickshell-wra)
@@ -106,13 +112,13 @@
                   end
               end
               sleep 1
-              if test "$palette" != "$(cat $stamp 2>/dev/null)"
+              if test "$sig" != "$(cat $stamp 2>/dev/null)"
                   pkill -x .noctalia-wrapp
                   sleep 1
               end
               if not pgrep -x .noctalia-wrapp >/dev/null
                   niri msg action spawn -- noctalia
-                  echo $palette >$stamp
+                  echo $sig >$stamp
               end
           end
         '';
