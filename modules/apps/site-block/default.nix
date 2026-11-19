@@ -183,9 +183,16 @@ let
     phonePolicy = pkgs.runCommand "site-block-phone.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq '{
         privateDns: "dns.quad9.net",
-        userRestrictions: ["disallow_config_private_dns", "no_safe_boot", "no_add_user", "no_factory_reset"],
-        hidden: [],
-        unhide: ["app.vanadium.browser"],
+        updateProfile: "App Updates",
+        userRestrictions: [
+          "disallow_config_private_dns",
+          "no_safe_boot",
+          "no_add_user",
+          "no_factory_reset",
+          "no_install_apps",
+          "no_remove_user"
+        ],
+        hidden: ["app.vanadium.browser", "org.mozilla.firefox"],
         appRestrictions: { "com.brave.browser": . }
       }' ${policy} > $out
     '';

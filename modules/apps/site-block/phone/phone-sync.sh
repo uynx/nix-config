@@ -24,7 +24,7 @@ check() {
     t "restriction $p" has "$eff" "$p"
   done
   for p in $(jq -r '.hidden[]? // empty' "$policy"); do
-    t "$p hidden" has "$(adb shell dumpsys package "$p" | rg -m1 'User 0:')" hidden=true
+    t "$p unavailable" rg -q '^(Unable to find package:| +User 0: .*(installed=false|hidden=true))' <<<"$(adb shell dumpsys package "$p")"
   done
   for p in $(jq -r '.unhide[]? // empty' "$policy"); do
     t "$p unhidden" has "$(adb shell dumpsys package "$p" | rg -m1 'User 0:')" hidden=false
@@ -42,10 +42,14 @@ check() {
 
 if [ "${1:-}" != --check ]; then
   tmp=$(mktemp -d)
+  profile=$(jq -r '.updateProfile // empty' "$policy")
+  updater=$(adb shell pm list users | awk -F '[:{]' -v name="$profile" '$3 == name { print $2 }')
+  install_args=(-r)
+  if [ -n "$updater" ]; then install_args+=(--user "$updater"); fi
   trap 'rm -rf "$tmp"' EXIT
   base64 -d "${PHONE_SYNC_KEYSTORE:-$HOME/.config/site-block/keystore.p12.b64}" >"$tmp/ks.p12"
   apksigner sign --ks "$tmp/ks.p12" --ks-pass pass:siteblock --key-pass pass:siteblock --out "$tmp/a.apk" "$apk"
-  adb install -r "$tmp/a.apk"
+  adb install "${install_args[@]}" "$tmp/a.apk"
   # GrapheneOS can leave the Network permission off, and the Private DNS probe runs in this app.
   adb shell pm grant "$pkg" android.permission.INTERNET
   # Android refuses a device owner while any account exists on the phone.
