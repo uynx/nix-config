@@ -194,6 +194,40 @@
               ExecStart = "${pkgs.bun}/bin/bun ${assistantRoot}/rundown.ts";
             };
           };
+          personal-assistant-wallets = {
+            Unit.Description = "Text Brandon every paper wallet row and the real money line";
+            Unit.X-SwitchMethod = "keep-old";
+            Service = {
+              Type = "oneshot";
+              Environment = scriptEnvironment;
+              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
+              TimeoutStartSec = "5min";
+              ExecStart = "${pkgs.bun}/bin/bun ${assistantRoot}/wallets-daily.ts";
+            };
+          };
+          personal-assistant-settled = {
+            Unit.Description = "Text Brandon each real Kalshi market that settled, with the running net";
+            Unit.X-SwitchMethod = "keep-old";
+            Service = {
+              Type = "oneshot";
+              Environment = scriptEnvironment;
+              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
+              TimeoutStartSec = "3min";
+              ExecStart = "${pkgs.bun}/bin/bun ${assistantRoot}/settled.ts";
+            };
+          };
+          personal-assistant-clem = {
+            Unit.Description = "Clem's daily lab applications and read-only mail check";
+            Unit.X-SwitchMethod = "keep-old";
+            Service = {
+              Type = "oneshot";
+              WorkingDirectory = "%h/applications";
+              Environment = environment ++ [ "ONCE_ALARM=personal-assistant-clem" ];
+              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
+              TimeoutStartSec = "4h";
+              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-clem.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/clem-daily.md)\" >> %h/applications/apply.log 2>&1'";
+            };
+          };
           personal-assistant-finishwatch = {
             Unit = {
               Description = "Text Brandon when a hist, training or fit job or a reb on any host ends";
@@ -304,6 +338,33 @@
             Timer = {
               OnCalendar = "*-*-* 08:00:00 America/New_York";
               Persistent = true;
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
+          personal-assistant-wallets = {
+            Unit.ConditionPathExists = paused;
+            Unit.Description = "Paper wallets table at 9 AM Eastern";
+            Timer = {
+              OnCalendar = "*-*-* 09:00:00 America/New_York";
+              Persistent = true;
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
+          personal-assistant-clem = {
+            Unit.ConditionPathExists = paused;
+            Unit.Description = "Clem's applications at 10 AM Eastern";
+            Timer = {
+              OnCalendar = "*-*-* 10:00:00 America/New_York";
+              Persistent = true;
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
+          personal-assistant-settled = {
+            Unit.ConditionPathExists = paused;
+            Unit.Description = "Real Kalshi settlement check every ten minutes, clear of the heartbeat scans";
+            Timer = {
+              OnCalendar = "*:06/10";
+              AccuracySec = "10s";
             };
             Install.WantedBy = [ "timers.target" ];
           };
