@@ -296,6 +296,7 @@
       kcminputrc."Libinput/2/14/ETPS\\/2 Elantech Touchpad".NaturalScroll = true;
       kcminputrc.Mouse.cursorSize = 48;
       kded5rc.Module-device_automounter.autoload = false;
+      kdeglobals.General.BrowserApplication = "chromium-browser.desktop";
       kdeglobals.KDE.contrast = 4;
       kdeglobals.KDE.frameContrast = 0.2;
       kdeglobals."KFileDialog Settings"."Allow Expansion" = false;
@@ -342,7 +343,7 @@
       kwinrc.Xwayland.Scale = 1.7;
       plasma-localerc.Formats.LANG = "en_US.UTF-8";
       plasmanotifyrc."Applications/com.mitchellh.ghostty".Seen = true;
-      spectaclerc.ImageSave.lastImageSaveLocation = "file:///tmp/claude-1000/-home-uynx-dotfiles-assistant/8e1d592a-9db3-4382-94db-f339da27e61a/scratchpad/s2.png";
+      spectaclerc.ImageSave.lastImageSaveLocation = "file:///home/uynx/.gemini/antigravity-cli/brain/3f1e5397-4d7d-42fc-909d-8a6293003f93/scratch/screen.png";
       spectaclerc.ImageSave.translatedScreenshotsFolder = "Screenshots";
       spectaclerc.VideoSave.translatedScreencastsFolder = "Screencasts";
     };
