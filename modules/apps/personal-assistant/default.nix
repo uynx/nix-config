@@ -26,7 +26,7 @@
       browserPython = pkgs.python3.withPackages (p: [ p.playwright ]);
       browser = pkgs.writeShellScriptBin "assistant-browser" ''
         export ASSISTANT_EXTENSIONS_DIR="$HOME/.local/share/assistant-extensions"
-        ab="$HOME/dotfiles/assistant/browser/ab.py"
+        ab="${assistantRoot}/browser/ab.py"
         hs=$(/run/wrappers/bin/sudo ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.wireguard-tools}/bin/wg show wg-assistant latest-handshakes 2>/dev/null | ${pkgs.coreutils}/bin/cut -f2)
         # The browser tunnel is used only while the host VPN is down and the tunnel handshook in the last 3 minutes.
         if ${pkgs.iproute2}/bin/ip link show obscuravpn >/dev/null 2>&1 || [ $(( $(${pkgs.coreutils}/bin/date +%s) - ''${hs:-0} )) -gt 180 ]; then
@@ -40,7 +40,7 @@
       '';
       browserDirect = pkgs.writeShellScriptBin "assistant-browser-direct" ''
         export ASSISTANT_EXTENSIONS_DIR="$HOME/.local/share/assistant-extensions"
-        exec ${browserPython}/bin/python3 "$HOME/dotfiles/assistant/browser/ab.py" "$@"
+        exec ${browserPython}/bin/python3 "${assistantRoot}/browser/ab.py" "$@"
       '';
       chatSearch = pkgs.writeShellScriptBin "chat-search" ''
         export CHAT_INDEX_DIR="$HOME/.local/state/chat-index"
@@ -50,7 +50,7 @@
             pkgs.openssh
           ]
         }:$PATH"
-        exec ${pkgs.python3}/bin/python3 "$HOME/dotfiles/assistant/chatsearch.py" "$@"
+        exec ${pkgs.python3}/bin/python3 "${assistantRoot}/chatsearch.py" "$@"
       '';
       browserService = prefix: {
         Unit.Description = "Dedicated assistant Chromium browser, headless";
@@ -142,10 +142,10 @@
             Unit.X-SwitchMethod = "keep-old";
             Service = {
               Type = "oneshot";
-              WorkingDirectory = "%h/dotfiles/assistant";
+              WorkingDirectory = "${assistantRoot}";
               Environment = environment ++ [ "ONCE_WAIT_HOURS=7" ];
               EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
-              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-mailclean.lock ${pkgs.dash}/bin/dash -c 'mkdir -p %h/applications && exec ${pkgs.bun}/bin/bun %h/dotfiles/assistant/once.ts --dangerously-skip-permissions --model opus \"$(cat %h/dotfiles/assistant/mail-cleanup.md)\" >> %h/applications/mailclean.log 2>&1'";
+              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-mailclean.lock ${pkgs.dash}/bin/dash -c 'mkdir -p %h/applications && exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/mail-cleanup.md)\" >> %h/applications/mailclean.log 2>&1'";
             };
           };
           personal-assistant-skillscout = {
@@ -153,11 +153,11 @@
             Unit.X-SwitchMethod = "keep-old";
             Service = {
               Type = "oneshot";
-              WorkingDirectory = "%h/dotfiles/assistant";
+              WorkingDirectory = "${assistantRoot}";
               Environment = environment ++ [ "ONCE_WAIT_HOURS=7" ];
               EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
               TimeoutStartSec = "10h";
-              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-skillscout.lock ${pkgs.dash}/bin/dash -c 'mkdir -p ${self.lib.pm.root}/state/tmp/skillscout && exec ${pkgs.bun}/bin/bun %h/dotfiles/assistant/once.ts --dangerously-skip-permissions --model opus \"$(cat %h/dotfiles/assistant/skill-scout.md)\" >> ${self.lib.pm.root}/state/tmp/skillscout/run.log 2>&1'";
+              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-skillscout.lock ${pkgs.dash}/bin/dash -c 'mkdir -p ${self.lib.pm.root}/state/tmp/skillscout && exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/skill-scout.md)\" >> ${self.lib.pm.root}/state/tmp/skillscout/run.log 2>&1'";
             };
           };
           personal-assistant-chatindex = {
@@ -176,11 +176,11 @@
             Unit.X-SwitchMethod = "keep-old";
             Service = {
               Type = "oneshot";
-              WorkingDirectory = "%h/dotfiles/assistant";
+              WorkingDirectory = "${assistantRoot}";
               Environment = environment;
               EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
               TimeoutStartSec = "60min";
-              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-weeklyreview.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun %h/dotfiles/assistant/once.ts --dangerously-skip-permissions --model opus \"$(cat %h/dotfiles/assistant/weekly-review.md)\" >> %h/.local/state/personal-assistant/weekly-review.log 2>&1'";
+              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-weeklyreview.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/weekly-review.md)\" >> %h/.local/state/personal-assistant/weekly-review.log 2>&1'";
             };
           };
           personal-assistant-rundown = {
