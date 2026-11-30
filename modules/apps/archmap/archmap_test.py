@@ -276,6 +276,23 @@ class Languages(unittest.TestCase):
         )
         self.assertEqual(got, {("Api", "Loan"), ("Api", "db")})
 
+    def test_csharp_using_names_the_folder_that_declares_the_namespace(self):
+        got, _ = self.edges(
+            {
+                "src/Api/Program.cs": "using System.Text.Json;\nusing App.Store;\n// using App.Ghost;\nusing static App.Util.Clock;\nvar db = new Db();\n",
+                "src/Store/Db.cs": "namespace App.Store;\nclass Db { }\n",
+                "src/Ghost/Ghost.cs": "namespace App.Ghost { class Ghost { } }\n",
+                "src/Util/Clock.cs": "namespace App.Util { static class Clock { } }\n",
+                "tests/App.Tests/ApiTests.cs": "using App.Ghost;\n",
+            },
+            design="  %% archmap: descend=src\n",
+        )
+        self.assertEqual(got, {("Api", "Store"), ("Api", "Util")})
+
+    def test_a_folder_of_terraform_is_a_module(self):
+        _, text = self.edges({"deploy/main.tf": 'resource "a" "b" {}\n', "run.sh": "#!/bin/sh\n"})
+        self.assertIn("| `deploy` | `main.tf` |", text)
+
 
 class Check(unittest.TestCase):
     GOOD = "  cli --> feeds\n  feeds --> core\n"

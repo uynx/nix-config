@@ -59,10 +59,12 @@ Dependencies are read from Python imports, TypeScript and JavaScript imports
 (relative, or by the name of a workspace package listed in the root
 package.json),
 Rust `mod` and `crate::` paths, Nix path literals and `self.<output>.<name>`
-references, C `#include "..."`, Java imports and same-folder class names, the
-repo files a shell script or systemd unit names, and a Python or TypeScript
-string (not a docstring or comment) that is exactly a repo file's path. An
-import or path built at run time is not seen: draw it as an optional edge.
+references, C `#include "..."`, Java imports and same-folder class names, C#
+`using` lines that name a namespace declared in the repo, the repo files a
+shell script or systemd unit names, and a Python or TypeScript string (not a
+docstring or comment) that is exactly a repo file's path. An import or path
+built at run time is not seen: draw it as an optional edge.
+A Terraform file counts toward its module and is not read for dependencies.
 Tests, hidden paths, `devenv.nix` and files in other languages are left out.
 """
 
@@ -75,11 +77,13 @@ EXT = {
     "rs": "rs",
     "nix": "nix",
     "java": "java",
+    "cs": "cs",
+    "tf": "tf",
 }
 SHEBANG = {"python": "py", "sh": "sh", "bash": "sh", "dash": "sh", "bun": "ts", "node": "ts"}
 TEST_DIRS = {"test", "tests", "__tests__", "fixtures", "testdata"}
 TEST_STEM = re.compile(r"^(test|tests|conftest)$|^test_|_test$|[._-](test|spec)$|[a-z0-9]Tests?$")
-SLASH = {"ts", "c", "java", "rs"}
+SLASH = {"ts", "c", "java", "rs", "cs"}
 HEADS = ["__init__.py", "mod.rs", "lib.rs", "main.rs", "index.ts", "index.js", "default.nix"]
 PRAGMA = re.compile(r"Created for project|shellcheck|noqa|eslint|@ts-|-\*-|pylint|vim:|SPDX|!/")
 
@@ -250,6 +254,14 @@ class Repo:
             for m in re.finditer(r"\bflake\.(\w+)\s*=\s*\{", text) if self.lang[path] == "nix" else []:
                 for name in re.findall(r"^\s*([\w-]+)\s*=", text[m.end() :], re.M):
                     found.setdefault((m.group(1), name), path)
+        return found
+
+    @functools.cached_property
+    def namespaces(self):
+        found = {}
+        for path, text in self.text.items():
+            for name in re.findall(r"^\s*namespace\s+([\w.]+)", text, re.M) if self.lang[path] == "cs" else []:
+                found.setdefault(name, path)
         return found
 
     def units(self):
@@ -503,6 +515,12 @@ def java_refs(repo, path, text):
                 yield other
 
 
+def cs_usings(repo, path, text):
+    code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", text, flags=re.S | re.M)
+    for name in re.findall(r"^\s*(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;", code, re.M):
+        yield repo.namespaces.get(name) or repo.namespaces.get(name.rpartition(".")[0])
+
+
 PARSERS = {
     "py": py_imports,
     "ts": ts_imports,
@@ -512,6 +530,7 @@ PARSERS = {
     "unit": unit_refs,
     "c": c_includes,
     "java": java_refs,
+    "cs": cs_usings,
 }
 
 
