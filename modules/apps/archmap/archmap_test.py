@@ -36,10 +36,14 @@ def repo(files, design=None):
     return root
 
 
-def run(*argv):
+def run(*argv, tty=True):
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = archmap.main([str(a) for a in argv])
+        try:
+            code = archmap.main([str(a) for a in argv], tty=tty)
+        except SystemExit as e:
+            code = e.code
+            print(e.code, file=out)
     return code, out.getvalue()
 
 
