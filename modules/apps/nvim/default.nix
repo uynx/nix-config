@@ -23,10 +23,16 @@
             (import ./_config.nix {
               c = self.lib.flexoki;
               tmuxNavigator = pkgs.vimPlugins.vim-tmux-navigator;
-              inherit (pkgs.vimPlugins) vimtex nvim-treesitter-textobjects ipynb-nvim;
+              inherit (pkgs.vimPlugins)
+                vimtex
+                nvim-treesitter-textobjects
+                ipynb-nvim
+                diagram-nvim
+                ;
               inherit treeSitterIpynb;
               matlabGrammar = pkgs.vimPlugins.nvim-treesitter.builtGrammars.matlab;
               typosLsp = pkgs.typos-lsp;
+              mermaidCli = pkgs.mermaid-cli;
               flakePath = "${self.lib.user.homeFor system}/nix-config";
               hostAttr =
                 if isDarwin then

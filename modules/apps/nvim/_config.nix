@@ -2,10 +2,12 @@
   tmuxNavigator,
   vimtex,
   ipynb-nvim,
+  diagram-nvim,
   treeSitterIpynb,
   nvim-treesitter-textobjects,
   matlabGrammar,
   typosLsp,
+  mermaidCli,
   flakePath,
   hostAttr,
   isDarwin,
@@ -17,6 +19,7 @@
     vimAlias = true;
     withNodeJs = true;
     withPython3 = true;
+    extraPackages = [ mermaidCli ];
     preventJunkFiles = true;
     undoFile.enable = true;
     lineNumberMode = "relNumber";
@@ -130,6 +133,13 @@
       oil-nvim.enable = true;
       undotree.enable = true;
       grug-far-nvim.enable = true;
+      images.image-nvim = {
+        enable = true;
+        setupOpts = {
+          backend = "kitty";
+          processor = "magick_cli";
+        };
+      };
       motion.leap = {
         enable = true;
         mappings = {
@@ -174,7 +184,10 @@
       vue.enable = true;
       typst.enable = true;
       json.enable = true;
-      markdown.enable = true;
+      markdown = {
+        enable = true;
+        extensions.render-markdown-nvim.enable = true;
+      };
       bash.enable = true;
       rust.enable = true;
       tex.enable = true;
@@ -220,6 +233,24 @@
         package = ipynb-nvim;
         setup = ''
           require("ipynb").setup({})
+        '';
+      };
+
+      diagram-nvim = {
+        package = diagram-nvim;
+        setup = ''
+          require("diagram").setup({
+            integrations = {
+              require("diagram.integrations.markdown"),
+            },
+            renderer_options = {
+              mermaid = {
+                background = "transparent",
+                theme = "dark",
+                scale = 2,
+              },
+            },
+          })
         '';
       };
 
