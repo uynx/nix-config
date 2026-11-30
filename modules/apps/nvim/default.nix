@@ -6,8 +6,12 @@
 }:
 {
   perSystem =
-    { pkgs, system, ... }:
+    { system, ... }:
     let
+      pkgs = import inputs.nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
       inherit (pkgs.stdenv.hostPlatform) isDarwin;
       treeSitterIpynb = pkgs.tree-sitter.buildGrammar {
         language = "ipynb";
