@@ -62,6 +62,7 @@ in
         set -s extended-keys-format csi-u
         set -as terminal-features 'xterm*:extkeys'
         set -ga update-environment "TERM TERM_PROGRAM"
+        set-environment -g CLAUDE_CODE_TMUX_TRUECOLOR 1
 
         run-shell ${plugin "sensible"}
         run-shell ${plugin "vim-tmux-navigator"}
@@ -72,6 +73,8 @@ in
         %if "#{==:#{b:socket_path},term}"
         set -g status off
         set -g destroy-unattached on
+        set -g mouse off
+        set -ga terminal-overrides ',*:smcup@:rmcup@'
         %else
         run-shell ${plugin "resurrect"}
         run-shell ${plugin "continuum"}
