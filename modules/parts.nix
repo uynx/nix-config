@@ -5,11 +5,6 @@
     default = { };
   };
 
-  options.flake.darwinModules = lib.mkOption {
-    type = lib.types.lazyAttrsOf lib.types.raw;
-    default = { };
-  };
-
   imports = [
     inputs.home-manager.flakeModules.home-manager
     inputs.nix-darwin.flakeModules.default
