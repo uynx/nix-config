@@ -3,8 +3,11 @@
 import argparse
 import ast
 import concurrent.futures
+import datetime
 import fnmatch
 import functools
+import hashlib
+import json
 import os
 import posixpath
 import re
@@ -47,12 +50,21 @@ ARCHITECTURE.md at the repo root holds two things.
 `archmap check` exits 1 and names each difference when the as-built section
 is stale, or when design and code disagree on a module or a dependency.
 
-Dependencies are read from Python imports, TypeScript and JavaScript imports,
+`archmap approve` runs once the user approves the design: it writes the
+line `Design: approved <date> <hash>`, the hash of the Design block, in place
+of the first `Design:` line. From then on `check` fails when the Design block
+no longer matches that hash. A design with no such line is a draft.
+
+Dependencies are read from Python imports, TypeScript and JavaScript imports
+(relative, or by the name of a workspace package listed in the root
+package.json),
 Rust `mod` and `crate::` paths, Nix path literals and `self.<output>.<name>`
-references, C `#include "..."`, Java imports and same-folder class names, the
-repo files a shell script or systemd unit names, and a Python or TypeScript
-string (not a docstring or comment) that is exactly a repo file's path. An
-import or path built at run time is not seen: draw it as an optional edge.
+references, C `#include "..."`, Java imports and same-folder class names, C#
+`using` lines that name a namespace declared in the repo, the repo files a
+shell script or systemd unit names, and a Python or TypeScript string (not a
+docstring or comment) that is exactly a repo file's path. An import or path
+built at run time is not seen: draw it as an optional edge.
+A Terraform file counts toward its module and is not read for dependencies.
 Tests, hidden paths, `devenv.nix` and files in other languages are left out.
 """
 
@@ -65,11 +77,13 @@ EXT = {
     "rs": "rs",
     "nix": "nix",
     "java": "java",
+    "cs": "cs",
+    "tf": "tf",
 }
 SHEBANG = {"python": "py", "sh": "sh", "bash": "sh", "dash": "sh", "bun": "ts", "node": "ts"}
 TEST_DIRS = {"test", "tests", "__tests__", "fixtures", "testdata"}
 TEST_STEM = re.compile(r"^(test|tests|conftest)$|^test_|_test$|[._-](test|spec)$|[a-z0-9]Tests?$")
-SLASH = {"ts", "c", "java", "rs"}
+SLASH = {"ts", "c", "java", "rs", "cs"}
 HEADS = ["__init__.py", "mod.rs", "lib.rs", "main.rs", "index.ts", "index.js", "default.nix"]
 PRAGMA = re.compile(r"Created for project|shellcheck|noqa|eslint|@ts-|-\*-|pylint|vim:|SPDX|!/")
 
@@ -79,6 +93,13 @@ def design_block(text):
     if m and "\n## " not in text[m.start() + 1 : m.start(1)]:
         return m.group(1).splitlines()
     return None
+
+
+APPROVAL_LINE = re.compile(r"^Design:.*$", re.M)
+
+
+def design_hash(block):
+    return hashlib.sha256("\n".join(block).encode()).hexdigest()[:12]
 
 
 def config(block):
@@ -203,6 +224,21 @@ class Repo:
         return found
 
     @functools.cached_property
+    def workspaces(self):
+        try:
+            globs = json.loads((self.root / "package.json").read_text()).get("workspaces") or []
+        except (OSError, ValueError):
+            return {}
+        found = {}
+        for path in self.paths:
+            folder = posixpath.dirname(path)
+            if posixpath.basename(path) == "package.json" and any(fnmatch.fnmatch(folder, g.strip("/")) for g in globs):
+                name = json.loads((self.root / path).read_text()).get("name")
+                if name:
+                    found[name] = folder
+        return found
+
+    @functools.cached_property
     def flake_outputs(self):
         found = {}
         for path, text in self.text.items():
@@ -218,6 +254,14 @@ class Repo:
             for m in re.finditer(r"\bflake\.(\w+)\s*=\s*\{", text) if self.lang[path] == "nix" else []:
                 for name in re.findall(r"^\s*([\w-]+)\s*=", text[m.end() :], re.M):
                     found.setdefault((m.group(1), name), path)
+        return found
+
+    @functools.cached_property
+    def namespaces(self):
+        found = {}
+        for path, text in self.text.items():
+            for name in re.findall(r"^\s*namespace\s+([\w.]+)", text, re.M) if self.lang[path] == "cs" else []:
+                found.setdefault(name, path)
         return found
 
     def units(self):
@@ -372,7 +416,7 @@ def py_imports(repo, path, text):
                 break
 
 
-TS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.[^'"]*)['"]""")
+TS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"]+)['"]""")
 TS_TAILS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", "/index.ts", "/index.tsx", "/index.js"]
 
 
@@ -381,9 +425,17 @@ def ts_imports(repo, path, text):
     code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", text, flags=re.S | re.M)
     yield from quoted_files(repo, path, code).values()
     for spec in TS_IMPORT.findall(text):
-        base = posixpath.normpath(posixpath.join(here, spec))
+        folder = None
+        if not spec.startswith("."):
+            name = next((n for n in repo.workspaces if spec == n or spec.startswith(n + "/")), None)
+            if name is None:
+                continue
+            folder = repo.workspaces[name]
+            spec = posixpath.join(folder, spec[len(name) + 1 :])
+        base = posixpath.normpath(posixpath.join(here, spec) if folder is None else spec)
         stems = [base, re.sub(r"\.[cm]?jsx?$", "", base)]
-        yield next((s + t for s in stems for t in TS_TAILS if s + t in repo.lang), None)
+        hit = next((s + t for s in stems for t in TS_TAILS if s + t in repo.lang), None)
+        yield hit or (folder and next((p for p in repo.lang if p.startswith(folder + "/")), None))
 
 
 def rs_paths(repo, path, text):
@@ -463,6 +515,12 @@ def java_refs(repo, path, text):
                 yield other
 
 
+def cs_usings(repo, path, text):
+    code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", text, flags=re.S | re.M)
+    for name in re.findall(r"^\s*(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;", code, re.M):
+        yield repo.namespaces.get(name) or repo.namespaces.get(name.rpartition(".")[0])
+
+
 PARSERS = {
     "py": py_imports,
     "ts": ts_imports,
@@ -472,6 +530,7 @@ PARSERS = {
     "unit": unit_refs,
     "c": c_includes,
     "java": java_refs,
+    "cs": cs_usings,
 }
 
 
@@ -536,13 +595,28 @@ def main(argv=None):
         epilog=HELP,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    ap.add_argument("command", choices=["gen", "check"], help="gen writes the as-built section; check compares it and the design with the code")
+    ap.add_argument(
+        "command",
+        choices=["gen", "check", "approve"],
+        help="gen writes the as-built section; check compares it and the design with the code; approve records the design's hash",
+    )
     ap.add_argument("repo", nargs="?", default=".", help="repo root (default: the current folder)")
     args = ap.parse_args(argv)
     root = Path(args.repo).resolve()
     doc = root / "ARCHITECTURE.md"
     text = doc.read_text() if doc.exists() else ""
     block = design_block(text)
+
+    if args.command == "approve":
+        if block is None:
+            sys.exit("archmap: ARCHITECTURE.md has no Mermaid diagram under a `## Design` heading")
+        line = f"Design: approved {datetime.date.today()} {design_hash(block)}"
+        new = APPROVAL_LINE.sub(line, text, count=1) if APPROVAL_LINE.search(text) else line + "\n\n" + text
+        tmp = doc.with_name(doc.name + ".tmp")
+        tmp.write_text(new)
+        tmp.replace(doc)
+        return 0
+
     repo = Repo(root, config(block))
     section = render(repo)
     has = BEGIN in text and END in text
@@ -561,9 +635,15 @@ def main(argv=None):
     for name, origins in sorted(repo.origins.items()):
         if len(origins) > 1:
             problems.append(f"module name {name} stands for {' and '.join(sorted(origins))}: set qualify= or group=")
+    approved = re.search(r"^Design: approved \S+ ([0-9a-f]{12})$", text, re.M)
     if block is None:
         problems.append("ARCHITECTURE.md has no Mermaid diagram under a `## Design` heading")
     else:
+        if approved and approved.group(1) != design_hash(block):
+            problems.append(
+                f"the Design block changed after it was approved (hash {approved.group(1)}, now {design_hash(block)}):"
+                " fix the code instead, or get the user's approval for the new design and run `archmap approve`"
+            )
         nodes, required, optional, external = parse_design(block)
         code, deps = set(repo.modules), set(repo.edges)
         where = {e: "%s uses %s" % pair for e, pair in repo.edges.items()}

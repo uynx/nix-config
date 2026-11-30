@@ -1,7 +1,9 @@
 """Created for project [[nix]]"""
+import atexit
 import contextlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +30,9 @@ def repo(files, design=None):
             "Design: draft\n\n## Design\n```mermaid\ngraph TD\n" + design + "```\n"
         )
     subprocess.run(["git", "init", "-q", str(root)], check=True, env=GIT_ENV)
+    # Without this, a global core.fsmonitor=true leaves one daemon running per temp repo.
+    subprocess.run(["git", "-C", str(root), "config", "core.fsmonitor", "false"], check=True, env=GIT_ENV)
+    atexit.register(shutil.rmtree, root, ignore_errors=True)
     return root
 
 
@@ -152,6 +157,24 @@ class Languages(unittest.TestCase):
         self.assertEqual(got, {("web", "shared"), ("web", "core"), ("core", "shared")})
         self.assertIn("| `web` | Browser app. |", text)
 
+    def test_an_import_of_a_workspace_package_by_name(self):
+        got, _ = self.edges(
+            {
+                "package.json": '{"workspaces": ["apps/*", "shared", "convex"]}\n',
+                "apps/web/package.json": '{"name": "web"}\n',
+                "apps/web/main.ts": 'import { a } from "@app/shared/util";\nimport React from "react";\nimport { api } from "backend";\n',
+                "apps/mobile/package.json": '{"name": "mobile"}\n',
+                "apps/mobile/App.tsx": 'const s = require("@app/shared");\n',
+                "shared/package.json": '{"name": "@app/shared"}\n',
+                "shared/index.ts": "export * from './util';\n",
+                "shared/util.ts": "export const a = 1;\n",
+                "convex/package.json": '{"name": "backend"}\n',
+                "convex/api.ts": "export const api = {};\n",
+            },
+            design="  %% archmap: descend=apps\n",
+        )
+        self.assertEqual(got, {("web", "shared"), ("web", "convex"), ("mobile", "shared")})
+
     def test_rust_mod_and_crate_paths(self):
         got, text = self.edges(
             {
@@ -258,6 +281,23 @@ class Languages(unittest.TestCase):
         )
         self.assertEqual(got, {("Api", "Loan"), ("Api", "db")})
 
+    def test_csharp_using_names_the_folder_that_declares_the_namespace(self):
+        got, _ = self.edges(
+            {
+                "src/Api/Program.cs": "using System.Text.Json;\nusing App.Store;\n// using App.Ghost;\nusing static App.Util.Clock;\nvar db = new Db();\n",
+                "src/Store/Db.cs": "namespace App.Store;\nclass Db { }\n",
+                "src/Ghost/Ghost.cs": "namespace App.Ghost { class Ghost { } }\n",
+                "src/Util/Clock.cs": "namespace App.Util { static class Clock { } }\n",
+                "tests/App.Tests/ApiTests.cs": "using App.Ghost;\n",
+            },
+            design="  %% archmap: descend=src\n",
+        )
+        self.assertEqual(got, {("Api", "Store"), ("Api", "Util")})
+
+    def test_a_folder_of_terraform_is_a_module(self):
+        _, text = self.edges({"deploy/main.tf": 'resource "a" "b" {}\n', "run.sh": "#!/bin/sh\n"})
+        self.assertIn("| `deploy` | `main.tf` |", text)
+
 
 class Check(unittest.TestCase):
     GOOD = "  cli --> feeds\n  feeds --> core\n"
@@ -315,6 +355,27 @@ class Check(unittest.TestCase):
         code, out = self.check(design, files)
         self.assertEqual(code, 1)
         self.assertIn("code has dependency core --> cli against the layers order (core/money.py uses cli.py)", out)
+
+    def test_approve_records_the_design_hash_and_check_passes(self):
+        root = repo(PY, design=self.GOOD)
+        run("gen", root)
+        before = (root / "ARCHITECTURE.md").read_text()
+        self.assertEqual(run("approve", root), (0, ""))
+        after = (root / "ARCHITECTURE.md").read_text()
+        first, rest = after.split("\n", 1)
+        self.assertRegex(first, r"^Design: approved \d{4}-\d{2}-\d{2} [0-9a-f]{12}$")
+        self.assertEqual(rest, before.split("\n", 1)[1])
+        self.assertEqual(run("check", root), (0, ""))
+
+    def test_a_design_edited_after_approval_fails(self):
+        root = repo(PY, design=self.GOOD)
+        run("gen", root)
+        run("approve", root)
+        doc = root / "ARCHITECTURE.md"
+        doc.write_text(doc.read_text().replace("  feeds --> core\n", "  feeds --> core\n  cli -.-> core\n"))
+        code, out = run("check", root)
+        self.assertEqual(code, 1)
+        self.assertIn("the Design block changed after it was approved", out)
 
     def test_no_design_diagram_fails(self):
         root = repo(PY)
