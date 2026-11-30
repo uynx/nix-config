@@ -6,12 +6,8 @@
 }:
 {
   perSystem =
-    { system, ... }:
+    { pkgs, system, ... }:
     let
-      pkgs = import inputs.nixpkgs {
-        inherit system;
-        config.allowUnfree = true;
-      };
       inherit (pkgs.stdenv.hostPlatform) isDarwin;
       treeSitterIpynb = pkgs.tree-sitter.buildGrammar {
         language = "ipynb";
@@ -27,16 +23,10 @@
             (import ./_config.nix {
               c = self.lib.flexoki;
               tmuxNavigator = pkgs.vimPlugins.vim-tmux-navigator;
-              inherit (pkgs.vimPlugins)
-                vimtex
-                nvim-treesitter-textobjects
-                ipynb-nvim
-                diagram-nvim
-                ;
+              inherit (pkgs.vimPlugins) vimtex nvim-treesitter-textobjects ipynb-nvim;
               inherit treeSitterIpynb;
               matlabGrammar = pkgs.vimPlugins.nvim-treesitter.builtGrammars.matlab;
               typosLsp = pkgs.typos-lsp;
-              mermaidCli = pkgs.mermaid-cli;
               flakePath = "${self.lib.user.homeFor system}/nix-config";
               hostAttr =
                 if isDarwin then
