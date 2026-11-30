@@ -23,7 +23,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `ARCHITECTURE.md` | The Mermaid design diagram of which folder may depend on which, and the as-built map `archmap gen` writes from the code; `archmap check` fails when they differ |
 | `modules/parts.nix` | flake-parts plumbing, declaring the flake outputs that need to merge |
 | `modules/lib/` | `flake.lib`, holding `user`, `mkBundle`, `flexoki`, `nix`, `pm` and `updater` helpers |
-| `modules/hosts/` | One directory per machine, plus the Home Manager base wiring |
+| `modules/hosts/` | One directory per machine |
 | `modules/hardware/` | Per-architecture hardware, with no software choices |
 | `modules/system/` | Base NixOS that every host wants, with no desktop and no hardware |
 | `modules/darwin/` | The same for macOS, since nix-darwin has its own module system |
@@ -34,7 +34,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `modules/apps/assistant-ssh/` | Key-only SSH access to asahi through the trusted Tailscale interface |
 | `modules/apps/brave-vpn-tz/` | Asahi-only user service that keeps Brave's time zone on the Obscura exit's and relaunches Brave when it moves |
 | `modules/apps/site-block/` | Managed Brave policy, DNS filter and build assertion blocking unfiltered browsers on `asahi`, `x86` and `darwin` |
-| `modules/bundles/` | The switches a host flips, one line each covering both tiers |
+| `modules/bundles/` | The switches a host flips, one line each covering both tiers, plus the Home Manager base wiring |
 | `modules/wallpapers/` | The wallpaper image, referenced by the desktop bundles |
 
 `modules/apps/<name>/` is the unit of implementation. niri's NixOS module and its KDL config live in the same directory, and a directory can export any mix of `nixosModules`, `darwinModules`, `homeModules` and wrapped `packages`. When a program needs a different delivery on macOS, like a cask instead of a nixpkgs build, that goes in `<name>/darwin.nix` right beside the shared half instead of in a separate macOS tree.
