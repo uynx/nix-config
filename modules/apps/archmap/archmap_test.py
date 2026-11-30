@@ -1,7 +1,9 @@
 """Created for project [[nix]]"""
+import atexit
 import contextlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +30,9 @@ def repo(files, design=None):
             "Design: draft\n\n## Design\n```mermaid\ngraph TD\n" + design + "```\n"
         )
     subprocess.run(["git", "init", "-q", str(root)], check=True, env=GIT_ENV)
+    # Without this, a global core.fsmonitor=true leaves one daemon running per temp repo.
+    subprocess.run(["git", "-C", str(root), "config", "core.fsmonitor", "false"], check=True, env=GIT_ENV)
+    atexit.register(shutil.rmtree, root, ignore_errors=True)
     return root
 
 
