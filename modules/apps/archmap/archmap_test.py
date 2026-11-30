@@ -334,6 +334,27 @@ class Check(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("code has dependency core --> cli against the layers order (core/money.py uses cli.py)", out)
 
+    def test_approve_records_the_design_hash_and_check_passes(self):
+        root = repo(PY, design=self.GOOD)
+        run("gen", root)
+        before = (root / "ARCHITECTURE.md").read_text()
+        self.assertEqual(run("approve", root), (0, ""))
+        after = (root / "ARCHITECTURE.md").read_text()
+        first, rest = after.split("\n", 1)
+        self.assertRegex(first, r"^Design: approved \d{4}-\d{2}-\d{2} [0-9a-f]{12}$")
+        self.assertEqual(rest, before.split("\n", 1)[1])
+        self.assertEqual(run("check", root), (0, ""))
+
+    def test_a_design_edited_after_approval_fails(self):
+        root = repo(PY, design=self.GOOD)
+        run("gen", root)
+        run("approve", root)
+        doc = root / "ARCHITECTURE.md"
+        doc.write_text(doc.read_text().replace("  feeds --> core\n", "  feeds --> core\n  cli -.-> core\n"))
+        code, out = run("check", root)
+        self.assertEqual(code, 1)
+        self.assertIn("the Design block changed after it was approved", out)
+
     def test_no_design_diagram_fails(self):
         root = repo(PY)
         run("gen", root)

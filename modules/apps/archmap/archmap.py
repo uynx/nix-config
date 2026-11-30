@@ -3,8 +3,10 @@
 import argparse
 import ast
 import concurrent.futures
+import datetime
 import fnmatch
 import functools
+import hashlib
 import json
 import os
 import posixpath
@@ -48,6 +50,11 @@ ARCHITECTURE.md at the repo root holds two things.
 `archmap check` exits 1 and names each difference when the as-built section
 is stale, or when design and code disagree on a module or a dependency.
 
+`archmap approve` runs once the user approves the design: it writes the
+line `Design: approved <date> <hash>`, the hash of the Design block, in place
+of the first `Design:` line. From then on `check` fails when the Design block
+no longer matches that hash. A design with no such line is a draft.
+
 Dependencies are read from Python imports, TypeScript and JavaScript imports
 (relative, or by the name of a workspace package listed in the root
 package.json),
@@ -82,6 +89,13 @@ def design_block(text):
     if m and "\n## " not in text[m.start() + 1 : m.start(1)]:
         return m.group(1).splitlines()
     return None
+
+
+APPROVAL_LINE = re.compile(r"^Design:.*$", re.M)
+
+
+def design_hash(block):
+    return hashlib.sha256("\n".join(block).encode()).hexdigest()[:12]
 
 
 def config(block):
@@ -564,8 +578,8 @@ def main(argv=None):
     )
     ap.add_argument(
         "command",
-        choices=["gen", "check"],
-        help="gen writes the as-built section; check compares it and the design with the code",
+        choices=["gen", "check", "approve"],
+        help="gen writes the as-built section; check compares it and the design with the code; approve records the design's hash",
     )
     ap.add_argument("repo", nargs="?", default=".", help="repo root (default: the current folder)")
     args = ap.parse_args(argv)
@@ -573,6 +587,17 @@ def main(argv=None):
     doc = root / "ARCHITECTURE.md"
     text = doc.read_text() if doc.exists() else ""
     block = design_block(text)
+
+    if args.command == "approve":
+        if block is None:
+            sys.exit("archmap: ARCHITECTURE.md has no Mermaid diagram under a `## Design` heading")
+        line = f"Design: approved {datetime.date.today()} {design_hash(block)}"
+        new = APPROVAL_LINE.sub(line, text, count=1) if APPROVAL_LINE.search(text) else line + "\n\n" + text
+        tmp = doc.with_name(doc.name + ".tmp")
+        tmp.write_text(new)
+        tmp.replace(doc)
+        return 0
+
     repo = Repo(root, config(block))
     section = render(repo)
     has = BEGIN in text and END in text
@@ -591,9 +616,15 @@ def main(argv=None):
     for name, origins in sorted(repo.origins.items()):
         if len(origins) > 1:
             problems.append(f"module name {name} stands for {' and '.join(sorted(origins))}: set qualify= or group=")
+    approved = re.search(r"^Design: approved \S+ ([0-9a-f]{12})$", text, re.M)
     if block is None:
         problems.append("ARCHITECTURE.md has no Mermaid diagram under a `## Design` heading")
     else:
+        if approved and approved.group(1) != design_hash(block):
+            problems.append(
+                f"the Design block changed after it was approved (hash {approved.group(1)}, now {design_hash(block)}):"
+                " fix the code instead, or get the user's approval for the new design and run `archmap approve`"
+            )
         nodes, required, optional, external = parse_design(block)
         code, deps = set(repo.modules), set(repo.edges)
         where = {e: "%s uses %s" % pair for e, pair in repo.edges.items()}
