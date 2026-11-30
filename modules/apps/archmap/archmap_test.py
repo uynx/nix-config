@@ -209,7 +209,7 @@ class Languages(unittest.TestCase):
     def test_a_string_that_is_a_repo_file_name_is_a_dependency(self):
         got, _ = self.edges(
             {
-                "run/start.ts": "Bun.spawn(['bun', join(import.meta.dir, '../work/worker.ts')])\nlog('see ../docs/notes.py for more')\n",
+                "run/start.ts": "// Starts the worker.\nBun.spawn(['bun', join(import.meta.dir, '../work/worker.ts')])\nlog('see ../docs/notes.py for more')\n",
                 "run/launch.py": '"""Not `docs/notes.py` nor "docs/notes.py"."""\nimport subprocess, sys\n# "docs/notes.py"\nsubprocess.run([sys.executable, "tools/gen.py", "/home/u/x/missing.py"])\n',
                 "run/note.ts": "// 'docs/notes.py'\n/* 'docs/notes.py' */\n",
                 "work/worker.ts": "",
@@ -230,7 +230,7 @@ class Languages(unittest.TestCase):
             design="  %% archmap: descend=bin group=feeds:bin/*_feed.py group=core:bin/model.py,bin/util.py\n",
         )
         self.assertEqual(got, {("feeds", "core")})
-        self.assertNotIn("kalshi_feed`", text.split("```")[0])
+        self.assertIn("| `feeds` | `kalshi_feed.py`, `poly_feed.py` |", text)
 
     def test_c_includes(self):
         got, text = self.edges(

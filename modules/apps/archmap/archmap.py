@@ -40,8 +40,9 @@ ARCHITECTURE.md at the repo root holds two things.
      %% archmap: public            write the module table and graph only
 
 2. The as-built section, written by `archmap gen` between two marker lines:
-   each module with the first line of its docstring or header comment, the
-   dependencies between modules, the entry points, and the systemd units.
+   each module with the first line of its docstring or header comment (or its
+   file names when it has none), the dependencies between modules, the entry
+   points, and the systemd units.
 
 `archmap check` exits 1 and names each difference when the as-built section
 is stale, or when design and code disagree on a module or a dependency.
@@ -267,7 +268,8 @@ class Repo:
             line = first_line(self.text[path], self.lang[path])
             if line:
                 return line.replace("|", "\\|")
-        return ""
+        names = sorted({posixpath.basename(p) for p in paths})
+        return ", ".join(f"`{n}`" for n in names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
 
     def entry_points(self):
         return [p for p in self.lang if ENTRY.get(self.lang[p], SCRIPT).search(self.text[p]) or self.is_bin(p)]
@@ -376,7 +378,7 @@ TS_TAILS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", "/index.ts
 
 def ts_imports(repo, path, text):
     here = posixpath.dirname(path)
-    code = re.sub(r"/\*.*?\*/|^\s*//.*", "", text, flags=re.S | re.M)
+    code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", text, flags=re.S | re.M)
     yield from quoted_files(repo, path, code).values()
     for spec in TS_IMPORT.findall(text):
         base = posixpath.normpath(posixpath.join(here, spec))
