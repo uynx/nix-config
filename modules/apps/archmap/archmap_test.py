@@ -95,6 +95,31 @@ class Gen(unittest.TestCase):
         self.assertEqual(edges(root), {("a", "b")})
         self.assertIn("| `tools` |", built(root))
 
+    def test_qualify_names_children_by_their_path_and_init_is_the_folder(self):
+        root = repo(
+            {
+                "pm/__init__.py": '"""The whole package."""\n',
+                "pm/ops/audit.py": "from pm.core import net\n",
+                "pm/core/net.py": "",
+                "ops/run.sh": "#!/bin/sh\npython3 pm/ops/audit.py\n",
+            },
+            design="  %% archmap: descend=pm qualify=pm\n  ops --> pm_ops --> pm_core\n  pm\n",
+        )
+        run("gen", root)
+        self.assertIn("| `pm` | The whole package. |", built(root))
+        self.assertEqual(edges(root), {("ops", "pm_ops"), ("pm_ops", "pm_core")})
+        self.assertEqual(run("check", root), (0, ""))
+
+    def test_one_name_for_two_folders_is_reported(self):
+        root = repo(
+            {"pm/ops/audit.py": "", "ops/run.py": ""},
+            design="  %% archmap: descend=pm\n  ops\n",
+        )
+        run("gen", root)
+        code, out = run("check", root)
+        self.assertEqual(code, 1)
+        self.assertIn("module name ops stands for ops and pm/ops", out)
+
     def test_ignore_drops_paths(self):
         root = repo(PY, design="  %% archmap: ignore=feeds,cli.py\n")
         run("gen", root)
@@ -185,7 +210,8 @@ class Languages(unittest.TestCase):
         got, _ = self.edges(
             {
                 "run/start.ts": "Bun.spawn(['bun', join(import.meta.dir, '../work/worker.ts')])\nlog('see ../docs/notes.py for more')\n",
-                "run/launch.py": 'import subprocess, sys\nsubprocess.run([sys.executable, "tools/gen.py", "/home/u/x/missing.py"])\n',
+                "run/launch.py": '"""Not `docs/notes.py` nor "docs/notes.py"."""\nimport subprocess, sys\n# "docs/notes.py"\nsubprocess.run([sys.executable, "tools/gen.py", "/home/u/x/missing.py"])\n',
+                "run/note.ts": "// 'docs/notes.py'\n/* 'docs/notes.py' */\n",
                 "work/worker.ts": "",
                 "tools/gen.py": "",
                 "docs/notes.py": "",
@@ -280,6 +306,15 @@ class Check(unittest.TestCase):
             "  feeds ==> core{{Core}}\n  classDef external fill:#eee\n"
         )
         self.assertEqual(self.check(design), (0, ""))
+
+    def test_layers_allow_imports_downward_only(self):
+        files = dict(PY, **{"cli.py": "import feeds.kalshi\nimport core\n"})
+        design = "  %% archmap: layers=cli,feeds,core\n  cli --> feeds --> core\n"
+        self.assertEqual(self.check(design, files), (0, ""))
+        files["core/money.py"] = "import cli\n"
+        code, out = self.check(design, files)
+        self.assertEqual(code, 1)
+        self.assertIn("code has dependency core --> cli against the layers order (core/money.py uses cli.py)", out)
 
     def test_no_design_diagram_fails(self):
         root = repo(PY)

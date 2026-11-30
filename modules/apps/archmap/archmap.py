@@ -21,14 +21,20 @@ ARCHITECTURE.md at the repo root holds two things.
 1. The design, written by hand: the first Mermaid block under a `## Design`
    heading. Node ids are module names. A module is a top-level folder, or a
    top-level file without its extension (`kv.c` and `kv.h` are module `kv`);
-   characters outside A-Z a-z 0-9 _ - become `_`.
+   characters outside A-Z a-z 0-9 _ - become `_`. An `__init__.py` belongs to
+   its folder's module.
      a --> b         a depends on b, and the code must have that dependency
      a -.-> b        allowed but optional: the code may have it or not
      x:::external    an outside service; x and its edges are not compared
      class x,y external    the same, for several nodes
    Settings go in Mermaid comments inside that block:
      %% archmap: descend=src,bin   the children of these folders are the modules
+     %% archmap: qualify=pm        modules under these folders carry the folder
+                                   path in their name: pm/ops is pm_ops
      %% archmap: ignore=docs,a.py  paths (or globs) left out of the map
+     %% archmap: layers=ops,model,data,core   a module may depend on any
+                                   module later in the list without an arrow,
+                                   and never on an earlier one
      %% archmap: group=feeds:bin/*_feed.py,bin/ws.py   files matching these
                                    globs are one module named feeds
      %% archmap: public            write the module table and graph only
@@ -44,9 +50,9 @@ Dependencies are read from Python imports, TypeScript and JavaScript imports,
 Rust `mod` and `crate::` paths, Nix path literals and `self.<output>.<name>`
 references, C `#include "..."`, Java imports and same-folder class names, the
 repo files a shell script or systemd unit names, and a Python or TypeScript
-string that is exactly a repo file's path. An import or path built at run
-time is not seen: draw it as an optional edge. Tests, hidden paths,
-`devenv.nix` and files in other languages are left out.
+string (not a docstring or comment) that is exactly a repo file's path. An
+import or path built at run time is not seen: draw it as an optional edge.
+Tests, hidden paths, `devenv.nix` and files in other languages are left out.
 """
 
 EXT = {
@@ -75,7 +81,7 @@ def design_block(text):
 
 
 def config(block):
-    cfg = {"descend": [], "ignore": [], "group": [], "public": False}
+    cfg = {"descend": [], "ignore": [], "qualify": [], "group": [], "layers": [], "public": False}
     for line in block or []:
         m = re.search(r"%%\s*archmap:\s*(.*)", line)
         for token in m.group(1).split() if m else []:
@@ -85,6 +91,8 @@ def config(block):
             values = [v.strip("/") for v in value.partition(":")[2 * (key == "group")].split(",") if v]
             if key == "group":
                 cfg[key].append((value.partition(":")[0], values))
+            elif key == "layers":
+                cfg[key].append(values)
             else:
                 cfg[key] = values if value else True
     return cfg
@@ -111,9 +119,11 @@ class Repo:
             if lang:
                 self.lang[path] = lang
                 self.text[path] = (root / path).read_text(errors="replace")
-        self.modules = {}
+        self.modules, self.origins = {}, {}
         for path in self.lang:
-            self.modules.setdefault(self.module(path), []).append(path)
+            name, origin = self.place(path)
+            self.modules.setdefault(name, []).append(path)
+            self.origins.setdefault(name, set()).add(origin)
 
     def source(self, path):
         parts = path.split("/")
@@ -137,15 +147,25 @@ class Repo:
         return next((SHEBANG[w] for w in words if w in SHEBANG), "other")
 
     def module(self, path):
+        return self.place(path)[0]
+
+    @functools.cache
+    def place(self, path):
         for name, globs in self.cfg["group"]:
             if any(fnmatch.fnmatch(path, g) for g in globs):
-                return name
+                return name, name
         parts = path.split("/")
         i = 0
         while i < len(parts) - 1 and "/".join(parts[: i + 1]) in self.descend:
             i += 1
+        if i and parts[i] == "__init__.py":
+            i -= 1
         name = parts[i] if i < len(parts) - 1 else parts[i].split(".")[0]
-        return re.sub(r"[^A-Za-z0-9_-]", "_", name)
+        origin = "/".join(parts[:i] + [name])
+        for root in self.cfg["qualify"]:
+            if path.startswith(root + "/"):
+                name = "_".join(parts[root.count("/") : i] + [name])
+        return re.sub(r"[^A-Za-z0-9_-]", "_", name), origin
 
     def at(self, folder, ref):
         path = posixpath.normpath(posixpath.join(folder, ref))
@@ -306,12 +326,31 @@ QUOTED = re.compile(r"""(['"`])([\w./-]+\.\w+)\1""")
 
 def quoted_files(repo, path, text):
     here = posixpath.dirname(path)
-    return (repo.named(ref, here) for _, ref in QUOTED.findall(text))
+    return {ref: hit for _, ref in QUOTED.findall(text) for hit in [repo.named(ref, here)] if hit}
+
+
+def py_strings(text):
+    """Every string constant in the source that is not a docstring."""
+    try:
+        nodes = list(ast.walk(ast.parse(text)))
+    except SyntaxError:
+        return set()
+    docs = {
+        id(n.body[0].value)
+        for n in nodes
+        if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and n.body
+        and isinstance(n.body[0], ast.Expr)
+    }
+    return {n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs}
 
 
 def py_imports(repo, path, text):
     here = posixpath.dirname(path)
-    yield from quoted_files(repo, path, text)
+    named = quoted_files(repo, path, text)
+    if named:
+        strings = py_strings(text)
+        yield from (hit for ref, hit in named.items() if ref in strings)
     roots = sorted(repo.descend | {"src"})
     for level, parts in repo.py_wanted[path]:
         start = here
@@ -337,7 +376,8 @@ TS_TAILS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", "/index.ts
 
 def ts_imports(repo, path, text):
     here = posixpath.dirname(path)
-    yield from quoted_files(repo, path, text)
+    code = re.sub(r"/\*.*?\*/|^\s*//.*", "", text, flags=re.S | re.M)
+    yield from quoted_files(repo, path, code).values()
     for spec in TS_IMPORT.findall(text):
         base = posixpath.normpath(posixpath.join(here, spec))
         stems = [base, re.sub(r"\.[cm]?jsx?$", "", base)]
@@ -516,6 +556,9 @@ def main(argv=None):
     problems = []
     if current != section:
         problems.append("the as-built section of ARCHITECTURE.md is stale: run `archmap gen`")
+    for name, origins in sorted(repo.origins.items()):
+        if len(origins) > 1:
+            problems.append(f"module name {name} stands for {' and '.join(sorted(origins))}: set qualify= or group=")
     if block is None:
         problems.append("ARCHITECTURE.md has no Mermaid diagram under a `## Design` heading")
     else:
@@ -525,7 +568,10 @@ def main(argv=None):
         inside = lambda e: not external & set(e)  # noqa: E731
         problems += [f"code has module {n} the design lacks" for n in sorted(code - (nodes - external))]
         problems += [f"design has module {n} the code lacks" for n in sorted(nodes - external - code)]
-        problems += [f"code has dependency {a} --> {b} the design lacks ({where[a, b]})" for a, b in sorted(deps - required - optional)]
+        order = {(a, b) for chain in repo.cfg["layers"] for i, a in enumerate(chain) for b in chain[i + 1 :]}
+        for a, b in sorted(deps - required - optional - order):
+            kind = "against the layers order" if (b, a) in order else "the design lacks"
+            problems.append(f"code has dependency {a} --> {b} {kind} ({where[a, b]})")
         problems += [f"design has dependency {a} --> {b} the code lacks" for a, b in sorted(filter(inside, required - deps))]
     print("\n".join(problems), end="\n" if problems else "")
     return 1 if problems else 0
