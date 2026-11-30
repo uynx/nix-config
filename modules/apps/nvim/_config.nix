@@ -130,6 +130,7 @@
       oil-nvim.enable = true;
       undotree.enable = true;
       grug-far-nvim.enable = true;
+      preview.markdownPreview.enable = true;
       motion.leap = {
         enable = true;
         mappings = {
@@ -193,6 +194,12 @@
           end
         '';
         desc = "Toggle dictionary spellcheck";
+      }
+      {
+        key = "<leader>mp";
+        mode = "n";
+        action = "<cmd>MarkdownPreviewToggle<cr>";
+        desc = "Toggle Markdown preview in browser";
       }
     ];
 
