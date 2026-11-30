@@ -1,4 +1,4 @@
-Design: draft, awaiting approval
+Design: approved 2026-11-30 27430aa36dbb
 
 # Architecture
 

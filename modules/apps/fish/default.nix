@@ -171,6 +171,13 @@ in
                     return 1
                 end
 
+                ${self'.packages.archmap}/bin/archmap gen $repo
+                and ${self'.packages.archmap}/bin/archmap check $repo
+                or begin
+                    echo "The code and the Design in ARCHITECTURE.md disagree. Fix the code, or change the Design with approval and run archmap approve. Nothing was changed on this computer."
+                    return 1
+                end
+
                 set -l desktopFile $repo/modules/hosts/$target/desktop
                 set -l oldDesktop
                 if set -q flip[1]
