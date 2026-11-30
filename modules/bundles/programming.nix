@@ -2,6 +2,7 @@
 let
   bundle = self.lib.mkBundle {
     home = with self.homeModules; [
+      archmap
       dev
       git
       nvim
