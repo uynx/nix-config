@@ -152,6 +152,24 @@ class Languages(unittest.TestCase):
         self.assertEqual(got, {("web", "shared"), ("web", "core"), ("core", "shared")})
         self.assertIn("| `web` | Browser app. |", text)
 
+    def test_an_import_of_a_workspace_package_by_name(self):
+        got, _ = self.edges(
+            {
+                "package.json": '{"workspaces": ["apps/*", "shared", "convex"]}\n',
+                "apps/web/package.json": '{"name": "web"}\n',
+                "apps/web/main.ts": 'import { a } from "@app/shared/util";\nimport React from "react";\nimport { api } from "backend";\n',
+                "apps/mobile/package.json": '{"name": "mobile"}\n',
+                "apps/mobile/App.tsx": 'const s = require("@app/shared");\n',
+                "shared/package.json": '{"name": "@app/shared"}\n',
+                "shared/index.ts": "export * from './util';\n",
+                "shared/util.ts": "export const a = 1;\n",
+                "convex/package.json": '{"name": "backend"}\n',
+                "convex/api.ts": "export const api = {};\n",
+            },
+            design="  %% archmap: descend=apps\n",
+        )
+        self.assertEqual(got, {("web", "shared"), ("web", "convex"), ("mobile", "shared")})
+
     def test_rust_mod_and_crate_paths(self):
         got, text = self.edges(
             {

@@ -5,6 +5,7 @@ import ast
 import concurrent.futures
 import fnmatch
 import functools
+import json
 import os
 import posixpath
 import re
@@ -47,7 +48,9 @@ ARCHITECTURE.md at the repo root holds two things.
 `archmap check` exits 1 and names each difference when the as-built section
 is stale, or when design and code disagree on a module or a dependency.
 
-Dependencies are read from Python imports, TypeScript and JavaScript imports,
+Dependencies are read from Python imports, TypeScript and JavaScript imports
+(relative, or by the name of a workspace package listed in the root
+package.json),
 Rust `mod` and `crate::` paths, Nix path literals and `self.<output>.<name>`
 references, C `#include "..."`, Java imports and same-folder class names, the
 repo files a shell script or systemd unit names, and a Python or TypeScript
@@ -200,6 +203,21 @@ class Repo:
                 m = re.search(r'^\[package\].*?^name\s*=\s*"([^"]+)"', (self.root / path).read_text(), re.S | re.M)
                 if m:
                     found[m.group(1).replace("-", "_")] = posixpath.join(posixpath.dirname(path), "src")
+        return found
+
+    @functools.cached_property
+    def workspaces(self):
+        try:
+            globs = json.loads((self.root / "package.json").read_text()).get("workspaces") or []
+        except (OSError, ValueError):
+            return {}
+        found = {}
+        for path in self.paths:
+            folder = posixpath.dirname(path)
+            if posixpath.basename(path) == "package.json" and any(fnmatch.fnmatch(folder, g.strip("/")) for g in globs):
+                name = json.loads((self.root / path).read_text()).get("name")
+                if name:
+                    found[name] = folder
         return found
 
     @functools.cached_property
@@ -372,7 +390,7 @@ def py_imports(repo, path, text):
                 break
 
 
-TS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.[^'"]*)['"]""")
+TS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"]+)['"]""")
 TS_TAILS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", "/index.ts", "/index.tsx", "/index.js"]
 
 
@@ -381,9 +399,17 @@ def ts_imports(repo, path, text):
     code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", text, flags=re.S | re.M)
     yield from quoted_files(repo, path, code).values()
     for spec in TS_IMPORT.findall(text):
-        base = posixpath.normpath(posixpath.join(here, spec))
+        folder = None
+        if not spec.startswith("."):
+            name = next((n for n in repo.workspaces if spec == n or spec.startswith(n + "/")), None)
+            if name is None:
+                continue
+            folder = repo.workspaces[name]
+            spec = posixpath.join(folder, spec[len(name) + 1 :])
+        base = posixpath.normpath(posixpath.join(here, spec) if folder is None else spec)
         stems = [base, re.sub(r"\.[cm]?jsx?$", "", base)]
-        yield next((s + t for s in stems for t in TS_TAILS if s + t in repo.lang), None)
+        hit = next((s + t for s in stems for t in TS_TAILS if s + t in repo.lang), None)
+        yield hit or (folder and next((p for p in repo.lang if p.startswith(folder + "/")), None))
 
 
 def rs_paths(repo, path, text):
@@ -536,7 +562,11 @@ def main(argv=None):
         epilog=HELP,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    ap.add_argument("command", choices=["gen", "check"], help="gen writes the as-built section; check compares it and the design with the code")
+    ap.add_argument(
+        "command",
+        choices=["gen", "check"],
+        help="gen writes the as-built section; check compares it and the design with the code",
+    )
     ap.add_argument("repo", nargs="?", default=".", help="repo root (default: the current folder)")
     args = ap.parse_args(argv)
     root = Path(args.repo).resolve()
