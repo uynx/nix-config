@@ -373,6 +373,9 @@ def order_problems(text, root, placer):
     return [f"{p} changed out of order: {why}" for p in sorted(set(filter(None, names))) for why in [locked(text, root, p, placer)] if why]
 
 
+MARKS_ONLY = "only `archmap done`, run by the user in their own terminal, writes .archmap/done.json"
+
+
 def find_root(path):
     start = path if path.is_dir() else path.parent
     return next((p for p in [start, *start.parents] if (p / "ARCHITECTURE.md").exists()), None)
@@ -390,7 +393,8 @@ def gate(paths):
         if path.is_dir():
             out += order_problems(text, root, placer)
         else:
-            why = locked(text, root, path.relative_to(root).as_posix(), placer)
+            rel = path.relative_to(root).as_posix()
+            why = MARKS_ONLY if rel == ".archmap/done.json" else locked(text, root, rel, placer)
             out += [f"{raw}: {why}"] * bool(why)
     return out
 
@@ -403,7 +407,7 @@ def status(text, root):
     rows, marks = build_order(sections(text)), done_marks(root)
     lines = [f"Build order: {len(marks)} of {len(rows)} items done."]
     lines += [f"Open: {r['n']}. {r['item']} | boxes: {', '.join(r['boxes']) or 'none'} | test: `{r['test']}`" for r in current(rows, marks)]
-    return "\n".join(lines + ["Mark an item done with `archmap done <n>`, which runs its test and the checks."] * (len(marks) < len(rows)))
+    return "\n".join(lines + ["Commit an item's work, then `archmap done <n>` runs its test and the checks; the user's run of it in their own terminal is what marks the item done."] * (len(marks) < len(rows)))
 
 
 def trace_problems(text, recs, final):
@@ -465,7 +469,7 @@ def verify(root, text):
     return out + trace_problems(text, recs, True) + archmap.check(root, final=True)
 
 
-def done(root, text, n):
+def done(root, text, n, mark=True):
     rows, marks = build_order(sections(text)), done_marks(root)
     if not approved(text):
         return ["the design is not approved, so no item can be marked done"]
@@ -482,7 +486,7 @@ def done(root, text, n):
     else:
         out, recs = run_row(root, rows[n - 1])
         out += trace_problems(text, recs, False) + archmap.check(root, also=[n])
-    if not out:
+    if mark and not out:
         marks[n] = {"at": time.time(), "date": str(datetime.date.today()), "commit": git(root, "rev-parse", "HEAD").strip()}
         archmap.write(root / ".archmap/done.json", json.dumps({str(k): marks[k] for k in sorted(marks)}, indent=1) + "\n")
     return out

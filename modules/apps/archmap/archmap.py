@@ -118,14 +118,16 @@ Tests, hidden paths, `devenv.nix` and files in other languages are left out.
    design is a draft, or the file's box belongs to an item that is not open.
    A box is open while an item that builds it has every item it waits on
    done, and free once every item that builds it is done. Tests, `spike/`,
-   hidden paths and files that are not source are always free.
+   hidden paths and files that are not source are always free, except
+   .archmap/done.json, which only `archmap done` writes.
    `archmap gate <repo>` applies the same rule to every file changed since
    the last item was marked done.
    `archmap next` prints the open items.
    `archmap done <n>` runs item n's test, compares its trace with the
-   diagrams, runs `check`, and records the item in .archmap/done.json. The
-   work must be committed first. Until an item is done, the boxes it builds
-   may be missing from the code.
+   diagrams and runs `check`. The work must be committed first. Run from a
+   terminal it then records the item in .archmap/done.json, so the user is
+   the one who marks an item done; run anywhere else it marks nothing.
+   Until an item is done, the boxes it builds may be missing from the code.
    `archmap verify` runs every item's test and also fails on an arrow, table
    move, scenario, number or contract that no test exercised. Marking the
    last item done runs it.
@@ -730,8 +732,9 @@ def main(argv=None, tty=None):
         block = design_block(text)
         staged = bool(process.MARK.search(text))
         problems = []
+        tty = sys.stdin.isatty() if tty is None else tty
         if args.command == "approve":
-            if not (sys.stdin.isatty() if tty is None else tty):
+            if not tty:
                 sys.exit("archmap: only the user approves a design, from their own terminal: show them the design and they run `archmap approve`")
             if block is None:
                 sys.exit("archmap: ARCHITECTURE.md has no Mermaid diagram under a `## Design` heading")
@@ -752,7 +755,9 @@ def main(argv=None, tty=None):
         elif not staged:
             sys.exit("archmap: ARCHITECTURE.md carries no `Process: 1` line")
         elif args.command == "done":
-            problems = process.done(root, text, int(item))
+            problems = process.done(root, text, int(item), mark=tty)
+            if not problems and not tty:
+                print(f"item {item} passes its checks and is not marked: the user marks it by running `archmap done {item}` in their own terminal")
         else:
             problems = process.verify(root, text)
     print("\n".join(problems), end="\n" if problems else "")

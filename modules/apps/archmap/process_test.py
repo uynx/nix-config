@@ -250,6 +250,13 @@ class Gate(unittest.TestCase):
         self.assertIn("book.py changed out of order: box book is built next by item 3", run("gate", root)[1])
         self.assertIn("book.py changed out of order", run("check", root)[1])
 
+    def test_the_done_marks_are_not_edited_by_hand(self):
+        root = ready()
+        code, out = run("gate", root / ".archmap/done.json")
+        self.assertEqual(code, 1)
+        self.assertIn("only `archmap done`, run by the user in their own terminal, writes .archmap/done.json", out)
+        self.assertEqual(run("gate", root / ".archmap/tables/order.json"), (0, ""))
+
     def test_a_repo_outside_the_process_is_not_gated(self):
         root = repo({"a.py": ""}, "  a\n")
         self.assertEqual(run("gate", root / "a.py", root), (0, ""))
@@ -266,6 +273,21 @@ class Done(unittest.TestCase):
         root = ready()
         (root / "app.py").write_text(FILES["app.py"] + "X = 1\n")
         self.assertIn("commit your work before marking an item done; uncommitted: app.py", run("done", 1, root)[1])
+
+    def test_committed_work_in_a_locked_box_cannot_be_marked_done(self):
+        root = ready()
+        finish(root, 1)
+        (root / "book.py").write_text(FILES["book.py"] + "X = 1\n")
+        commit(root)
+        self.assertIn("book.py changed out of order: box book is built next by item 3", run("done", 2, root)[1])
+        self.assertIn("Build order: 1 of 5", run("next", root)[1])
+
+    def test_away_from_a_terminal_done_runs_the_checks_and_marks_nothing(self):
+        root = ready()
+        code, out = run("done", 1, root, tty=False)
+        self.assertEqual(code, 0)
+        self.assertIn("item 1 passes its checks and is not marked: the user marks it by running `archmap done 1` in their own terminal", out)
+        self.assertIn("Build order: 0 of 5", run("next", root)[1])
 
     def test_a_failing_test_leaves_the_item_open(self):
         root = ready({"Build order": ORDER.replace("sh tests/run.sh normal", "echo boom; false")})
