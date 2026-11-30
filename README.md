@@ -29,6 +29,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `modules/apps/` | One directory per program, holding every tier it needs |
 | `modules/apps/prediction-markets/` | User units for the weather trading project on `agent`, `x86` and `asahi` (`pm-up`, feed recorders, timers and nightly tests) |
 | `modules/apps/personal-assistant/` | Agent-only assistant stack: SimpleX CLI, engine runner (`bridge.ts`), WireGuard browser netns, headless Chromium (`assistant-browser` and `assistant-browser-direct`), `chat-search` and timers |
+| `modules/apps/archmap/` | `archmap`, the one tool that writes each repo's as-built section of `ARCHITECTURE.md` from its code (`gen`) and fails when code and the hand-written Mermaid design disagree (`check`); `archmap --help` holds the design syntax |
 | `modules/apps/assistant-ssh/` | Key-only SSH access to asahi through the trusted Tailscale interface |
 | `modules/apps/brave-vpn-tz/` | Asahi-only user service that keeps Brave's time zone on the Obscura exit's and relaunches Brave when it moves |
 | `modules/apps/site-block/` | Managed Brave policy, DNS filter and build assertion blocking unfiltered browsers on `asahi`, `x86` and `darwin` |
