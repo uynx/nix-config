@@ -39,6 +39,11 @@ in
         configFile.content = ''
           set -g fish_greeting ""
           fish_vi_key_bindings
+          # tmux forces TERM_PROGRAM=tmux, which makes Claude Code drop its Ghostty keybinds
+          if string match -q '*/term,*' -- "$TMUX"
+              set -gx TERM_PROGRAM ghostty
+              set -e TERM_PROGRAM_VERSION
+          end
           ${lib.optionalString isDarwin ''
             fish_add_path /opt/homebrew/bin
           ''}
