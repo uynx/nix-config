@@ -20,6 +20,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 
 | Path | Role |
 |------|------|
+| `ARCHITECTURE.md` | The Mermaid design diagram of which folder may depend on which, and the as-built map `archmap gen` writes from the code; `archmap check` fails when they differ |
 | `modules/parts.nix` | flake-parts plumbing, declaring the flake outputs that need to merge |
 | `modules/lib/` | `flake.lib`, holding `user`, `mkBundle`, `flexoki`, `nix`, `pm` and `updater` helpers |
 | `modules/hosts/` | One directory per machine, plus the Home Manager base wiring |
