@@ -6,7 +6,7 @@ The Design diagram is the ground truth for this repo. A structural change edits 
 
 ## Design
 
-A module may use any module below it in the layers order, and never one above it. The one arrow that goes up is drawn.
+A module may use any module below it in the layers order, and never one above it.
 
 ```mermaid
 graph TD
@@ -14,8 +14,8 @@ graph TD
   %% archmap: layers=hosts,bundles,apps,darwin,system,hardware,lib
   flake["flake<br/>inputs, and every file under modules/ imported by import-tree"]
   parts["parts<br/>flake-parts plumbing: the outputs that need to merge"]
-  hosts["hosts<br/>one folder per machine, plus the Home Manager base"]
-  bundles["bundles<br/>the switches a host flips, one line for both tiers"]
+  hosts["hosts<br/>one folder per machine"]
+  bundles["bundles<br/>the switches a host flips, one line for both tiers, and the Home Manager base every bundle needs"]
   apps["apps<br/>one folder per program, every tier it needs"]
   darwin["darwin<br/>base macOS"]
   system["system<br/>base NixOS, no desktop and no hardware"]
@@ -29,7 +29,6 @@ graph TD
   darwin --> system
   system --> lib
   hosts --> hardware
-  bundles --> hosts
 ```
 
 
@@ -39,11 +38,11 @@ graph TD
 | Module | What it is for |
 |---|---|
 | `apps` | `Admin.java`, `_ai-clis.nix`, `_brave-origin.nix`, `_common.nix`, `_config.nix`, `_engine.nix`, `_simplex-cli.nix`, `_vpn.nix` and 18 more |
-| `bundles` | `ai.nix`, `android.nix`, `cloud.nix`, `comms.nix`, `desktop-kde.nix`, `desktop-macos.nix`, `desktop-niri.nix`, `gaming.nix` and 11 more |
+| `bundles` | `ai.nix`, `android.nix`, `cloud.nix`, `comms.nix`, `desktop-kde.nix`, `desktop-macos.nix`, `desktop-niri.nix`, `gaming.nix` and 12 more |
 | `darwin` | `core.nix`, `defaults.nix`, `fonts.nix`, `homebrew.nix`, `nix-settings.nix`, `security.nix`, `user.nix` |
 | `flake` | `flake.nix` |
 | `hardware` | `arm.nix`, `asahi.nix`, `cpu-battery-cap.nix`, `cpu-battery-cap.sh`, `x86.nix` |
-| `hosts` | `_disko.nix`, `_hardware-configuration.nix`, `default.nix`, `home-manager.nix`, `recover-ethernet.sh` |
+| `hosts` | `_disko.nix`, `_hardware-configuration.nix`, `default.nix`, `recover-ethernet.sh` |
 | `lib` | `bundle.nix`, `flexoki.nix`, `nix.nix`, `pm.nix`, `updater.nix`, `user.nix` |
 | `parts` | `parts.nix` |
 | `system` | `audio.nix`, `bluetooth.nix`, `campus-wifi.nix`, `core.nix`, `dnscrypt.nix`, `fonts.nix`, `locale.nix`, `networking.nix` and 6 more |
@@ -62,7 +61,6 @@ graph LR
   apps --> lib
   apps --> system
   bundles --> apps
-  bundles --> hosts
   bundles --> lib
   bundles --> system
   darwin --> lib
