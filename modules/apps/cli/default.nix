@@ -26,11 +26,7 @@ in
           hyperfine
           bandwhich
           socat
-          (nh.override {
-            nix-output-monitor = writeShellScriptBin "nom" ''
-              ${lib.getExe gnugrep} --line-buffered -avE '"type":[0-9]{5}' | exec ${lib.getExe nix-output-monitor} "$@"
-            '';
-          })
+          nh
           nvd
           dash
         ]
