@@ -35,16 +35,40 @@
       }
       { home-manager.users.${self.lib.user.name}.imports = [ self.homeModules.braveVpnTz ]; }
       {
-        home-manager.users.${self.lib.user.name} = {
-          # Same as niri: this keyboard has no Print key.
-          programs.plasma.shortcuts."services/org.kde.spectacle.desktop" = {
-            RectangularRegionScreenShot = inputs.nixpkgs.lib.mkForce [
-              "Meta+S"
-              "Meta+Shift+S"
-            ];
-            FullScreenScreenShot = "Meta+Ctrl+S";
+        home-manager.users.${self.lib.user.name} =
+          { pkgs, ... }:
+          {
+            # Same as niri: this keyboard has no Print key.
+            programs.plasma.shortcuts."services/org.kde.spectacle.desktop" = {
+              RectangularRegionScreenShot = inputs.nixpkgs.lib.mkForce [
+                "Meta+S"
+                "Meta+Shift+S"
+              ];
+              FullScreenScreenShot = "Meta+Ctrl+S";
+            };
+            systemd.user.services.mic-gain = {
+              Unit = {
+                Description = "Set mic gain to avoid int16 clipping";
+                After = [ "wireplumber.service" ];
+              };
+              Service = {
+                Type = "oneshot";
+                ExecStart = "${pkgs.writeShellScript "mic-gain" ''
+                  for _ in 1 2 3 4 5; do
+                    id=$(${pkgs.pipewire}/bin/pw-dump | ${pkgs.jq}/bin/jq -r '.[] | select(.info.props."node.name" == "effect_output.j314-mic") | .id' | head -n1)
+                    if [ -n "$id" ]; then
+                      ${pkgs.wireplumber}/bin/wpctl set-mute "$id" 0
+                      ${pkgs.wireplumber}/bin/wpctl set-volume "$id" 0.10
+                      exit 0
+                    fi
+                    sleep 1
+                  done
+                  exit 1
+                ''}";
+              };
+              Install.WantedBy = [ "default.target" ];
+            };
           };
-        };
       }
     ];
   };

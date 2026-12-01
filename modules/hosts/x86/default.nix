@@ -35,11 +35,33 @@
       }
       {
         home-manager.users.${self.lib.user.name} =
-          { config, ... }:
+          { config, pkgs, ... }:
           {
             # Noctalia merges its folder's *.toml alphabetically, so this must sort after config.toml.
             xdg.configFile."noctalia/host.toml".source =
               config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix-config/modules/apps/noctalia/x86.toml";
+            systemd.user.services.mic-gain = {
+              Unit = {
+                Description = "Set mic gain to avoid int16 clipping";
+                After = [ "wireplumber.service" ];
+              };
+              Service = {
+                Type = "oneshot";
+                ExecStart = "${pkgs.writeShellScript "mic-gain" ''
+                  for _ in 1 2 3 4 5; do
+                    id=$(${pkgs.pipewire}/bin/pw-dump | ${pkgs.jq}/bin/jq -r '.[] | select(.info.props."node.name" == "alsa_input.usb-BLUE_MICROPHONE_Blue_Snowball_201305-00.analog-stereo") | .id' | head -n1)
+                    if [ -n "$id" ]; then
+                      ${pkgs.wireplumber}/bin/wpctl set-mute "$id" 0
+                      ${pkgs.wireplumber}/bin/wpctl set-volume "$id" 0.30
+                      exit 0
+                    fi
+                    sleep 1
+                  done
+                  exit 1
+                ''}";
+              };
+              Install.WantedBy = [ "default.target" ];
+            };
           };
       }
       {
