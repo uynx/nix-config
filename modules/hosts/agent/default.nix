@@ -113,7 +113,41 @@ in
               pkgs,
               ...
             }:
+            let
+              kalshiDesktop = ''
+                [Desktop Entry]
+                Type=Application
+                Name=Kalshi Dashboard
+                Icon=chromium
+                Exec=${pkgs.ungoogled-chromium}/bin/chromium --user-data-dir=${config.home.homeDirectory}/.local/share/agent-browser-venues/profile --no-first-run --no-default-browser-check --password-store=basic --ozone-platform=wayland https://kalshi.com/portfolio
+                Terminal=false
+                StartupNotify=true
+                Categories=Network;Finance;
+              '';
+            in
             {
+              home = {
+                file = {
+                  "Desktop/Kalshi Dashboard.desktop" = {
+                    text = kalshiDesktop;
+                    executable = true;
+                  };
+                  ".local/share/applications/kalshi-dashboard.desktop".text = kalshiDesktop;
+                };
+
+                activation.plainLoginKeyring = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+                  k=${config.home.homeDirectory}/.local/share/keyrings/login.keyring
+                  [ -e "$k" ] || run install -Dm600 ${pkgs.writeText "login.keyring" ''
+                    [keyring]
+                    display-name=login
+                    ctime=0
+                    mtime=0
+                    lock-on-idle=false
+                    lock-after=false
+                  ''} "$k"
+                '';
+              };
+
               programs.plasma.kscreenlocker = {
                 autoLock = false;
                 lockOnResume = false;
@@ -165,18 +199,6 @@ in
                 };
                 Install.WantedBy = [ "default.target" ];
               };
-
-              home.activation.plainLoginKeyring = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-                k=${config.home.homeDirectory}/.local/share/keyrings/login.keyring
-                [ -e "$k" ] || run install -Dm600 ${pkgs.writeText "login.keyring" ''
-                  [keyring]
-                  display-name=login
-                  ctime=0
-                  mtime=0
-                  lock-on-idle=false
-                  lock-after=false
-                ''} "$k"
-              '';
             };
 
           sops.secrets.agent-data-key = { };
