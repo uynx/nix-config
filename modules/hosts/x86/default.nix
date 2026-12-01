@@ -69,6 +69,11 @@
           restartIfChanged = false;
           serviceConfig.MemoryLow = "12G";
         };
+        # Uncapped batch reads stalled the order loop's ext4 writes 20 s and tripped its watchdog (prediction_markets ALARMS-1130).
+        systemd.user.slices."pm-heavy" = {
+          overrideStrategy = "asDropin";
+          sliceConfig.IOReadBandwidthMax = "/ 100M";
+        };
       }
       {
         services.udev.extraRules = ''
