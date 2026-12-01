@@ -80,8 +80,8 @@
             "/bin/sh -c 'devenv shell -- python -m pm.ops.cli_fork >> data/cli_fork.log 2>&1'"
             { MemoryHigh = "2G"; };
         pm-refit =
-          oneshot "submit the monthly seasonal refit to x86 (row L2-30)"
-            "/bin/sh ${root}/ops/refit_month.sh submit"
+          oneshot "submit the monthly Kalshi highs member C refit to x86, then start its paper challenger"
+            "/bin/sh ${root}/ops/refit_c.sh submit"
             { MemoryHigh = "256M"; };
         pm-lanesboot = {
           Unit = {
@@ -127,7 +127,8 @@
             ];
         pm-tests = timer "nightly unit tests at 03:30" "*-*-* 03:30:00";
         pm-clifork = timer "daily CLI fork flag at 10:45Z" "*-*-* 10:45:00 UTC";
-        pm-refit = timer "monthly seasonal refit on the 1st at 02:00" "*-*-01 02:00:00";
+        # From 2027: the October fit already serves December.
+        pm-refit = timer "monthly member C refit on the 3rd at 02:00" "2027..2099-*-03 02:00:00";
       };
       x86Services = {
         pm-collector2 =
