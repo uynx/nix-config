@@ -10,7 +10,6 @@
           cava
           jq
           python3
-          sketchybar-app-font
           sqlite
         ];
       };
