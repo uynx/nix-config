@@ -14,6 +14,9 @@
         ];
       };
 
+      # nix-darwin's own PATH entry for this profile holds a literal $USER, which launchd never expands.
+      launchd.user.agents.sketchybar.path = [ "/etc/profiles/per-user/${self.lib.user.name}/bin" ];
+
       launchd.user.agents.weather-watcher.serviceConfig = {
         ProgramArguments = [
           "/bin/bash"
