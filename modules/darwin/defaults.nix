@@ -145,7 +145,9 @@
 
         trackpad = {
           Clicking = true;
-          TrackpadThreeFingerDrag = true;
+          TrackpadThreeFingerDrag = false;
+          TrackpadThreeFingerHorizSwipeGesture = 0;
+          TrackpadThreeFingerVertSwipeGesture = 0;
         };
 
         screencapture = {
