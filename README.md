@@ -82,7 +82,7 @@ On aarch64, apps with no stable ARM build run their official x86_64 release unde
 
 Every bundle needs `homeManagerBase` on either platform, since it carries the Home Manager wiring and the `shellHooks` option declarations.
 
-On macOS the whole AI toolchain comes from Homebrew instead of pins (`claude-code`, `codex`, `grok-build`, `antigravity-cli`, `t3-code`), because the pins in `modules/apps/ai-tools/linux.nix` are aarch64-linux artifacts and the desktop apps come along with the casks anyway. On Linux, `update-ai-clis` bumps `pins.json` for `claude-code`, `codex` and `grok`, and rolls `agy`, `opencode` and `t3` into `~/.local/bin`. On the Mac, `greedyCasks` plus `onActivation.upgrade` keep the Homebrew casks current on every rebuild.
+On macOS the whole AI toolchain comes from Homebrew instead of pins (`claude-code`, `codex`, `grok-build`, `antigravity-cli`, `t3-code`, and the `opencode` formula), because the pins in `modules/apps/ai-tools/linux.nix` are aarch64-linux artifacts and the desktop apps come along with the casks anyway. On Linux, `update-ai-clis` bumps `pins.json` for `claude-code`, `codex` and `grok`, and rolls `agy`, `opencode` and `t3` into `~/.local/bin`. On the Mac, `greedyCasks` plus `onActivation.upgrade` keep the Homebrew casks current on every rebuild.
 
 ## The family configs
 
