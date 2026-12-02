@@ -58,7 +58,7 @@ Adding or removing a component is one line in `modules/hosts/<host>/default.nix`
 | `standard` | Base set of bundles shared by `asahi`, `x86` and `agent` | no |
 | `desktopNiri` | niri, sddm-astronaut greeter, noctalia, GTK theme, screen utils, Wayscriber (`apps/wayscriber/`), `ananicy` | no |
 | `desktopKde` | Plasma 6, sddm, spectacle | no |
-| `desktopMacos` | AeroSpace, SketchyBar, JankyBorders, wallpaper, file associations | only |
+| `desktopMacos` | Paneru or AeroSpace (the `wm` line in the bundle picks one), SketchyBar, JankyBorders, wallpaper, file associations | only |
 | `shell` | fish, ghostty, tmux, starship, yazi, btop, CLI tooling | yes |
 | `programming` | language toolchains, git, nvim, wireshark (+ colima on macOS) | yes |
 | `office` | obsidian, libreoffice | yes (`libreoffice-bin`) |

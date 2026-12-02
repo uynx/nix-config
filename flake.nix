@@ -45,6 +45,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    paneru = {
+      url = "github:karinushka/paneru";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     flake-parts.url = "https://flakehub.com/f/hercules-ci/flake-parts/0.1.*";
     import-tree.url = "github:vic/import-tree";
     wrapper-modules = {
