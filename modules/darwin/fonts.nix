@@ -1,11 +1,8 @@
+{ self, ... }:
 {
   flake.darwinModules.fonts =
     { pkgs, ... }:
     {
-      fonts.packages = with pkgs; [
-        nerd-fonts.hack
-        julia-mono
-        sketchybar-app-font
-      ];
+      fonts.packages = self.lib.fonts pkgs ++ [ pkgs.sketchybar-app-font ];
     };
 }
