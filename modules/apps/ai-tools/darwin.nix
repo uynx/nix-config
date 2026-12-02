@@ -1,5 +1,6 @@
 {
   flake.darwinModules.aiTools.homebrew = {
+    brews = [ "opencode" ];
     casks =
       map
         (name: {
