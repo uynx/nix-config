@@ -30,6 +30,8 @@ in
           gen = "nix-env --list-generations";
           claude = "python3 ~/dotfiles/scripts/claude-trust.py && command claude --dangerously-skip-permissions";
           agy = "command agy --dangerously-skip-permissions";
+          grok = "command grok --always-approve";
+          opencode = "command opencode --auto";
           codex = "command codex ${lib.optionalString (!isDarwin) "--no-daemon "}--dangerously-bypass-approvals-and-sandbox";
         }
         // lib.optionalAttrs isDarwin {
