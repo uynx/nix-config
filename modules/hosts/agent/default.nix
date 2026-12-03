@@ -152,10 +152,6 @@ in
                 autoLock = false;
                 lockOnResume = false;
               };
-              programs.plasma.powerdevil = lib.genAttrs [ "AC" "battery" "lowBattery" ] (_: {
-                turnOffDisplay.idleTimeout = lib.mkForce "never";
-                whenLaptopLidClosed = lib.mkForce "doNothing";
-              });
 
               # RustDesk raises KDE's "Remote Control Requested" box on every connect and nobody sits at this machine; the key is sent only once the box is the active window.
               programs.plasma.configFile.kwinrc.Plugins.rdallowEnabled = true;
