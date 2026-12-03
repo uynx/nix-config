@@ -203,7 +203,7 @@ in
                       rm -f /opt/homebrew/bin/agy
                   end
                 ''}
-                if nh $platform $verb $repo -H $target -- --impure
+                if nh $platform $verb $repo -H $target --no-rom -- --impure
                     test $verb = switch; and begin
                         ${config.shellHooks.rebPostSwitch}
                     end
