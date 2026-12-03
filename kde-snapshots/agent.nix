@@ -343,7 +343,7 @@
       kwinrc.Xwayland.Scale = 1.7;
       plasma-localerc.Formats.LANG = "en_US.UTF-8";
       plasmanotifyrc."Applications/com.mitchellh.ghostty".Seen = true;
-      spectaclerc.ImageSave.lastImageSaveLocation = "file:///home/uynx/.gemini/antigravity-cli/brain/3f1e5397-4d7d-42fc-909d-8a6293003f93/scratch/screen.png";
+      spectaclerc.ImageSave.lastImageSaveLocation = "file:///tmp/agent_screen2.png";
       spectaclerc.ImageSave.translatedScreenshotsFolder = "Screenshots";
       spectaclerc.VideoSave.translatedScreencastsFolder = "Screencasts";
     };
