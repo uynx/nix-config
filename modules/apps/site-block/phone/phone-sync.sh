@@ -1,6 +1,8 @@
 apk=${PHONE_SYNC_APK:?}
 policy=${PHONE_SYNC_POLICY:?}
 pkg=dev.uynx.siteblock
+profile=$(jq -r '.updateProfile // empty' "$policy")
+updater=$(adb shell pm list users | awk -F '[:{]' -v name="$profile" '$3 == name { print $2 }')
 
 has() { rg -qF -- "$2" <<<"$1"; }
 
@@ -23,6 +25,9 @@ check() {
   for p in $(jq -r '.userRestrictions[]' "$policy"); do
     t "restriction $p" has "$eff" "$p"
   done
+  if [ -n "$updater" ]; then
+    t "$profile runs unlocked" has "$(adb shell am get-started-user-state "$updater")" RUNNING_UNLOCKED
+  fi
   for p in $(jq -r '.hidden[]? // empty' "$policy"); do
     t "$p unavailable" rg -q '^(Unable to find package:| +User 0: .*(installed=false|hidden=true))' <<<"$(adb shell dumpsys package "$p")"
   done
@@ -42,8 +47,6 @@ check() {
 
 if [ "${1:-}" != --check ]; then
   tmp=$(mktemp -d)
-  profile=$(jq -r '.updateProfile // empty' "$policy")
-  updater=$(adb shell pm list users | awk -F '[:{]' -v name="$profile" '$3 == name { print $2 }')
   install_args=(-r)
   if [ -n "$updater" ]; then install_args+=(--user "$updater"); fi
   trap 'rm -rf "$tmp"' EXIT

@@ -190,7 +190,8 @@ let
           "no_add_user",
           "no_factory_reset",
           "no_install_apps",
-          "no_remove_user"
+          "no_remove_user",
+          "no_user_switch"
         ],
         hidden: ["app.vanadium.browser", "org.mozilla.firefox"],
         appRestrictions: { "com.brave.browser": . }
