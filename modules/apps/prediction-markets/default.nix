@@ -113,19 +113,6 @@
           };
           Install.WantedBy = [ "default.target" ];
         };
-        pm-chainsboot = {
-          Unit = {
-            Description = "Restart the chained research lanes after a reboot";
-            X-SwitchMethod = "keep-old";
-          };
-          Service = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            Environment = env;
-            ExecStart = "/bin/sh ${root}/ops/lanechain.sh boot";
-          };
-          Install.WantedBy = [ "default.target" ];
-        };
       };
       agentTimers = {
         pm-daily = timer "daily data refresh at 06:00" "*-*-* 06:00:00";
@@ -168,6 +155,31 @@
         pm-wis22 =
           recorder "wis22" "devenv shell -- python3 -u -m pm.data.weather.wis2 >> weather/wis2.log 2>&1"
             "1G";
+        pm-chainsboot = {
+          Unit = {
+            Description = "Restart the chained research lanes after a reboot";
+            X-SwitchMethod = "keep-old";
+          };
+          Service = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            Environment = env;
+            ExecStart = "/bin/sh ${root}/ops/lanechain.sh boot";
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
+        pm-bridgefwd = {
+          Unit = {
+            Description = "Forward 127.0.0.1:5226 to the assistant bridge on agent, for the chained lanes' good-news texts";
+            After = [ "network-online.target" ];
+          };
+          Service = {
+            ExecStart = "${pkgs.openssh}/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:5226:127.0.0.1:5226 ${user}@agent";
+            Restart = "always";
+            RestartSec = 10;
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
       };
     in
     {
