@@ -11,6 +11,7 @@ import android.util.Log;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -50,13 +51,19 @@ public class Admin extends DeviceAdminReceiver {
       if (!owner) return;
       JSONArray r = p.getJSONArray("userRestrictions");
       for (int n = 0; n < r.length(); n++) dpm.addUserRestriction(a, r.getString(n));
+      JSONArray clear = p.optJSONArray("clearRestrictions");
+      if (clear != null) {
+        for (int n = 0; n < clear.length(); n++) dpm.clearUserRestriction(a, clear.getString(n));
+      }
       int dns = dpm.setGlobalPrivateDnsModeSpecifiedHost(a, p.getString("privateDns"));
       Log.i("siteblock", "applied, private DNS result " + dns);
-      if (p.has("updateProfile") && dpm.getSecondaryUsers(a).isEmpty()) {
-        UserHandle updater = dpm.createAndManageUser(a, p.getString("updateProfile"), a, null,
-            DevicePolicyManager.SKIP_SETUP_WIZARD | DevicePolicyManager.LEAVE_ALL_SYSTEM_APPS_ENABLED);
-        dpm.startUserInBackground(a, updater);
+      List<UserHandle> users = dpm.getSecondaryUsers(a);
+      if (p.has("updateProfile") && users.isEmpty()) {
+        users = List.of(dpm.createAndManageUser(a, p.getString("updateProfile"), a, null,
+            DevicePolicyManager.SKIP_SETUP_WIZARD | DevicePolicyManager.LEAVE_ALL_SYSTEM_APPS_ENABLED));
       }
+      // App Updates has no PIN so it can start unattended; no_user_switch keeps it unreachable from the phone.
+      for (UserHandle user : users) dpm.startUserInBackground(a, user);
     } catch (Exception e) {
       Log.e("siteblock", "apply failed", e);
     }
