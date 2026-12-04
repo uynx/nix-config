@@ -113,6 +113,19 @@
           };
           Install.WantedBy = [ "default.target" ];
         };
+        pm-chainsboot = {
+          Unit = {
+            Description = "Restart the chained research lanes after a reboot";
+            X-SwitchMethod = "keep-old";
+          };
+          Service = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            Environment = env;
+            ExecStart = "/bin/sh ${root}/ops/lanechain.sh boot";
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
       };
       agentTimers = {
         pm-daily = timer "daily data refresh at 06:00" "*-*-* 06:00:00";
