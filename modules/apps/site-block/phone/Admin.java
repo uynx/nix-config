@@ -51,6 +51,10 @@ public class Admin extends DeviceAdminReceiver {
       if (!owner) return;
       JSONArray r = p.getJSONArray("userRestrictions");
       for (int n = 0; n < r.length(); n++) dpm.addUserRestriction(a, r.getString(n));
+      JSONArray clear = p.optJSONArray("clearRestrictions");
+      if (clear != null) {
+        for (int n = 0; n < clear.length(); n++) dpm.clearUserRestriction(a, clear.getString(n));
+      }
       int dns = dpm.setGlobalPrivateDnsModeSpecifiedHost(a, p.getString("privateDns"));
       Log.i("siteblock", "applied, private DNS result " + dns);
       List<UserHandle> users = dpm.getSecondaryUsers(a);
