@@ -37,7 +37,7 @@ graph TD
 
 | Module | What it is for |
 |---|---|
-| `apps` | `Admin.java`, `_ai-clis.nix`, `_brave-origin.nix`, `_common.nix`, `_config.nix`, `_engine.nix`, `_simplex-cli.nix`, `_vpn.nix` and 19 more |
+| `apps` | `Admin.java`, `_ai-clis.nix`, `_brave-origin.nix`, `_browser-files.nix`, `_common.nix`, `_config.nix`, `_engine.nix`, `_install-extensions.sh` and 21 more |
 | `bundles` | `ai.nix`, `android.nix`, `cloud.nix`, `comms.nix`, `desktop-kde.nix`, `desktop-macos.nix`, `desktop-niri.nix`, `gaming.nix` and 12 more |
 | `darwin` | `core.nix`, `defaults.nix`, `fonts.nix`, `homebrew.nix`, `nix-settings.nix`, `security.nix`, `user.nix` |
 | `flake` | `flake.nix` |
