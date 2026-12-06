@@ -31,6 +31,48 @@ def browse(vpn, handshake_age):
         return (root / 'trace').read_text().splitlines()
 
 
+def install(root, *triples):
+    script = Path(__file__).with_name('_install-extensions.sh')
+    subprocess.run(['sh', str(script), str(root), *map(str, triples)], check=True)
+
+
+class InstallExtensionsTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.root = Path(self.folder.name) / 'ext'
+        self.src = Path(self.folder.name) / 'src'
+        self.src.mkdir()
+        (self.src / 'manifest.json').write_text('{}')
+        self.src.chmod(0o555)
+
+    def tearDown(self):
+        self.src.chmod(0o755)
+        self.folder.cleanup()
+
+    def test_copies_a_writable_version_folder(self):
+        install(self.root, 'abc', '1.0', self.src)
+        dest = self.root / 'abc' / '1.0'
+        self.assertTrue((dest / 'manifest.json').is_file())
+        (dest / '_metadata').mkdir()
+
+    def test_keeps_an_installed_version_and_what_chromium_wrote(self):
+        install(self.root, 'abc', '1.0', self.src)
+        (self.root / 'abc' / '1.0' / '_metadata').mkdir()
+        install(self.root, 'abc', '1.0', self.src)
+        self.assertTrue((self.root / 'abc' / '1.0' / '_metadata').is_dir())
+
+    def test_a_new_version_replaces_the_old_one(self):
+        install(self.root, 'abc', '1.0', self.src)
+        install(self.root, 'abc', '2.0', self.src, 'def', '3.0', self.src)
+        self.assertEqual([p.name for p in (self.root / 'abc').iterdir()], ['2.0'])
+        self.assertTrue((self.root / 'def' / '3.0' / 'manifest.json').is_file())
+
+    def test_a_source_without_manifest_fails(self):
+        (self.root / 'abc').mkdir(parents=True)
+        with self.assertRaises(subprocess.CalledProcessError):
+            install(self.root, 'abc', '1.0', self.folder.name + '/missing')
+
+
 class BrowserRouteTest(unittest.TestCase):
     def test_live_tunnel_and_host_vpn_off_uses_the_tunnel(self):
         trace = browse('off', 30)
