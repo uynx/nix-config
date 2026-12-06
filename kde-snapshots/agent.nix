@@ -334,6 +334,8 @@
       kwinrc.Desktops.Id_1 = "b598a674-5ff1-428d-af0a-a8ab76a596ae";
       kwinrc.Desktops.Number = 1;
       kwinrc.Desktops.Rows = 1;
+      kwinrc.NightColor.Active = true;
+      kwinrc.NightColor.NightTemperature = 1800;
       kwinrc.Plugins."[Tiling][b598a674-5ff1-428d-af0a-a8ab76a596ae][]" = "";
       kwinrc.Plugins.padding = 4;
       kwinrc.Plugins.rdallowEnabled = true;

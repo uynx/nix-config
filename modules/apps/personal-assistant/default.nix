@@ -6,6 +6,14 @@
       assistantRoot = self.lib.pm.assistant;
       stateRoot = "${self.lib.user.home}/.local/state/personal-assistant";
       engine = import ./_engine.nix { root = assistantRoot; };
+      browserFiles = pkgs.callPackage ./_browser-files.nix { };
+      extensionsRoot = "${self.lib.user.home}/.local/share/assistant-extensions";
+      installExtensions = "${pkgs.coreutils}/bin/env PATH=${pkgs.coreutils}/bin ${pkgs.dash}/bin/dash ${./_install-extensions.sh} ${extensionsRoot} ${
+        lib.concatMapStringsSep " " (e: "${e.id} ${e.version} ${e.dir}") browserFiles.extensions
+      }";
+      extensionDirs = lib.concatMapStringsSep "," (
+        e: "${extensionsRoot}/${e.id}/${e.version}"
+      ) browserFiles.extensions;
       simplex = pkgs.callPackage ./_simplex-cli.nix { };
       # Sites flag the HeadlessChrome token with harder challenges, so the browser reports a stock desktop Chrome.
       userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${lib.versions.major pkgs.ungoogled-chromium.version}.0.0.0 Safari/537.36";
@@ -25,7 +33,7 @@
       bridge = "${pkgs.bun}/bin/bun ${engine}/bridge.ts";
       browserPython = pkgs.python3.withPackages (p: [ p.playwright ]);
       browser = pkgs.writeShellScriptBin "assistant-browser" ''
-        export ASSISTANT_EXTENSIONS_DIR="$HOME/.local/share/assistant-extensions"
+        export ASSISTANT_EXTENSIONS_DIR="${extensionsRoot}"
         ab="${assistantRoot}/browser/ab.py"
         hs=$(/run/wrappers/bin/sudo ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.wireguard-tools}/bin/wg show wg-assistant latest-handshakes 2>/dev/null | ${pkgs.coreutils}/bin/cut -f2)
         # The browser tunnel is used only while the host VPN is down and the tunnel handshook in the last 3 minutes.
@@ -39,7 +47,7 @@
         exec /run/wrappers/bin/sudo -E ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.util-linux}/bin/runuser --preserve-environment -u uynx -- ${browserPython}/bin/python3 "$ab" "$@"
       '';
       browserDirect = pkgs.writeShellScriptBin "assistant-browser-direct" ''
-        export ASSISTANT_EXTENSIONS_DIR="$HOME/.local/share/assistant-extensions"
+        export ASSISTANT_EXTENSIONS_DIR="${extensionsRoot}"
         exec ${browserPython}/bin/python3 "${assistantRoot}/browser/ab.py" "$@"
       '';
       chatSearch = pkgs.writeShellScriptBin "chat-search" ''
@@ -55,8 +63,11 @@
       browserService = prefix: {
         Unit.Description = "Dedicated assistant Chromium browser, headless";
         Service = {
-          ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p %h/.local/state %h/.local/share/agent-browser/profile";
-          ExecStart = "${prefix}${pkgs.util-linux}/bin/flock -n -E 0 %h/.local/state/agent-browser.lock ${pkgs.ungoogled-chromium}/bin/chromium --user-data-dir=%h/.local/share/agent-browser/profile --remote-debugging-port=9333 --headless=new --window-size=1280,900 --user-agent='${userAgent}' --no-first-run --no-default-browser-check --password-store=basic --disable-features=DisableLoadExtensionCommandLineSwitch --load-extension=%h/.local/share/assistant-extensions/fkgkibajhfbepljeaefdnfnegdcjomkh/1.75.0_0,%h/.local/share/assistant-extensions/bkdgflcldnnnapblkhphbgpggdiikppg/2026.10.6_0";
+          ExecStartPre = [
+            "${pkgs.coreutils}/bin/mkdir -p %h/.local/state %h/.local/share/agent-browser/profile"
+            installExtensions
+          ];
+          ExecStart = "${prefix}${pkgs.util-linux}/bin/flock -n -E 0 %h/.local/state/agent-browser.lock ${pkgs.ungoogled-chromium}/bin/chromium --user-data-dir=%h/.local/share/agent-browser/profile --remote-debugging-port=9333 --headless=new --window-size=1280,900 --user-agent='${userAgent}' --no-first-run --no-default-browser-check --password-store=basic --extension-mime-request-handling=always-prompt-for-install --disable-features=DisableLoadExtensionCommandLineSwitch --load-extension=${extensionDirs}";
           Environment = environment;
           UMask = "0077";
           Restart = "on-failure";
@@ -82,6 +93,8 @@
           end
         '';
         home.file."${lib.removePrefix "${self.lib.user.home}/" stateRoot}/engine".source = engine;
+        home.file.".local/share/agent-browser/profile/Dictionaries/en-US-10-2.bdic".source =
+          browserFiles.dictionary;
         systemd.user.services = {
           personal-assistant-browser = browserService "/run/wrappers/bin/sudo -E ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.util-linux}/bin/runuser --preserve-environment -u uynx -- ";
           personal-assistant-browser-direct = browserService "";
