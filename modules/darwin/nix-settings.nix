@@ -11,11 +11,12 @@
       determinateNixd.garbageCollector.strategy = "automatic";
       customSettings = {
         auto-optimise-store = true;
-        extra-experimental-features = [ "wasm-builtin" ];
-        trusted-users = [
-          "root"
-          self.lib.user.name
+        extra-experimental-features = [
+          "wasm-builtin"
+          "cnsa"
         ];
+        trusted-users = [ "root" ];
+        trust-tarballs-from-git-forges = false;
         extra-substituters = self.lib.caches.substituters;
         extra-trusted-public-keys = self.lib.caches.publicKeys;
       };
