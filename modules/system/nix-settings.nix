@@ -18,8 +18,12 @@
       };
       settings = {
         auto-optimise-store = true;
-        extra-experimental-features = [ "wasm-builtin" ];
-        trusted-users = [ self.lib.user.name ];
+        extra-experimental-features = [
+          "wasm-builtin"
+          "cnsa"
+        ];
+        trusted-users = [ "root" ];
+        trust-tarballs-from-git-forges = false;
         substituters = self.lib.caches.substituters;
         trusted-public-keys = self.lib.caches.publicKeys;
       };
