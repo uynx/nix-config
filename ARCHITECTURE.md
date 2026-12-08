@@ -42,7 +42,7 @@ graph TD
 | `darwin` | `core.nix`, `defaults.nix`, `fonts.nix`, `homebrew.nix`, `nix-settings.nix`, `security.nix`, `user.nix` |
 | `flake` | `flake.nix` |
 | `hardware` | `arm.nix`, `asahi.nix`, `cpu-battery-cap.nix`, `cpu-battery-cap.sh`, `x86.nix` |
-| `hosts` | `_disko.nix`, `_hardware-configuration.nix`, `default.nix`, `recover-ethernet.sh` |
+| `hosts` | `_disko.nix`, `_hardware-configuration.nix`, `default.nix`, `recover-ethernet.sh`, `status-leds.py` |
 | `lib` | `bundle.nix`, `flexoki.nix`, `fonts.nix`, `nix.nix`, `pm.nix`, `updater.nix`, `user.nix` |
 | `parts` | `parts.nix` |
 | `system` | `audio.nix`, `bluetooth.nix`, `campus-wifi.nix`, `core.nix`, `dnscrypt.nix`, `fonts.nix`, `locale.nix`, `networking.nix` and 6 more |
