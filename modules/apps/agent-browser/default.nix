@@ -29,12 +29,12 @@
       # Sites flag the HeadlessChrome token with harder challenges, so the browser reports a stock desktop Chrome.
       userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${lib.versions.major pkgs.ungoogled-chromium.version}.0.0.0 Safari/537.36";
       netns = "/run/wrappers/bin/sudo -E ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.util-linux}/bin/runuser --preserve-environment -u ${user} -- ";
-      # Chromium leaves the unit's cgroup and holds the lock for up to 12 s after a stop, so every start waits for it.
       service = prefix: {
         Unit.Description = "Dedicated assistant Chromium browser, headless";
         Service = {
           ExecStartPre = "${prepare}";
-          ExecStart = "${prefix}${pkgs.util-linux}/bin/flock -w 30 -E 0 ${lock} ${chromium} --headless=new --user-agent='${userAgent}'";
+          # A stopped Chromium outlives its unit by up to 45 s and a closing window by 12 s, still holding the lock, so a start waits for it.
+          ExecStart = "${prefix}${pkgs.util-linux}/bin/flock -w 60 -E 0 ${lock} ${chromium} --headless=new --user-agent='${userAgent}'";
           Environment = "PATH=/run/wrappers/bin:/etc/profiles/per-user/${user}/bin:/run/current-system/sw/bin";
           UMask = "0077";
           Restart = "on-failure";
@@ -55,24 +55,26 @@
         # The browser tunnel is used only while the host VPN is down and the tunnel handshook in the last 3 minutes.
         if ${pkgs.iproute2}/bin/ip link show obscuravpn >/dev/null 2>&1 || [ $(( $(${pkgs.coreutils}/bin/date +%s) - ''${hs:-0} )) -gt 180 ]; then
           ${pkgs.systemd}/bin/systemctl --user stop personal-assistant-browser
+          ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${pkgs.coreutils}/bin/true
           ${pkgs.systemd}/bin/systemctl --user start personal-assistant-browser-direct
           exec ${python}/bin/python3 "$ab" "$@"
         fi
         ${pkgs.systemd}/bin/systemctl --user stop personal-assistant-browser-direct
+        ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${pkgs.coreutils}/bin/true
         ${pkgs.systemd}/bin/systemctl --user start personal-assistant-browser
         exec /run/wrappers/bin/sudo -E ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.util-linux}/bin/runuser --preserve-environment -u ${user} -- ${python}/bin/python3 "$ab" "$@"
       '';
       plain = pkgs.writeShellScriptBin "assistant-browser" ''exec ${direct}/bin/assistant-browser-direct "$@"'';
       units = [ "personal-assistant-browser-direct" ] ++ lib.optional config.agentBrowser.vpn "personal-assistant-browser";
       headed = "${chromium} --ozone-platform-hint=auto";
-      window = pkgs.writeShellScriptBin "assistant-browser-window" ''
-        # With no unit running, a held lock means the window is open, and Chromium hands this start to it.
-        if ! ${systemctl} --user -q is-active ${toString units} && ! ${pkgs.util-linux}/bin/flock -n ${lock} true; then
-          exec ${headed} "$@"
-        fi
+      openWindow = pkgs.writeShellScript "agent-browser-open-window" ''
         ${systemctl} --user stop ${toString units}
         ${prepare}
-        ${pkgs.util-linux}/bin/flock -w 30 -E 9 ${lock} ${headed} "$@"
+        exec ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${headed} "$@"
+      '';
+      window = pkgs.writeShellScriptBin "assistant-browser-window" ''
+        ${pkgs.util-linux}/bin/flock -n -E 9 ${lock}.window ${openWindow} "$@"
+        # A held window lock means the window is already open, and Chromium hands this start to it.
         [ $? -ne 9 ] || exec ${headed} "$@"
       '';
     in

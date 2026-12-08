@@ -12,6 +12,7 @@ STUBS = {
     'wg': '#!/bin/sh\nprintf "key\\t%s\\n" "$HS"\n',
     'runuser': '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n',
     'systemctl': '#!/bin/sh\necho "systemctl $*" >> "$TRACE"\n',
+    'flock': '#!/bin/sh\necho "flock $*" >> "$TRACE"\n',
     'python3': '#!/bin/sh\necho "python3 netns=${NETNS:-0} $*" >> "$TRACE"\n',
 }
 
@@ -88,6 +89,14 @@ class BrowserRouteTest(unittest.TestCase):
         trace = browse('on', 30)
         self.assertIn('systemctl --user start personal-assistant-browser-direct', trace)
         self.assertTrue(trace[-1].startswith('python3 netns=0 '))
+
+    def test_a_route_switch_waits_for_the_old_browser_to_release_the_lock(self):
+        for vpn, old, new in (('on', 'personal-assistant-browser', 'personal-assistant-browser-direct'),
+                              ('off', 'personal-assistant-browser-direct', 'personal-assistant-browser')):
+            trace = browse(vpn, 30)
+            stop, start = trace.index(f'systemctl --user stop {old}'), trace.index(f'systemctl --user start {new}')
+            self.assertTrue(trace[stop + 1].startswith('flock -w 60 '))
+            self.assertEqual(start, stop + 2)
 
     def test_dead_tunnel_goes_direct(self):
         for age in (1000, None):
