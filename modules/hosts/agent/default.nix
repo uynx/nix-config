@@ -27,12 +27,7 @@ in
       ./_hardware-configuration.nix
 
       (
-        {
-          config,
-          lib,
-          pkgs,
-          ...
-        }:
+        { config, pkgs, ... }:
         {
           networking.hostName = "agent";
           nixpkgs.hostPlatform = "x86_64-linux";
@@ -69,7 +64,6 @@ in
           hardware = {
             enableRedistributableFirmware = true;
             graphics.enable = true;
-            bluetooth.enable = lib.mkForce false;
             nvidia = {
               package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
               open = false;
