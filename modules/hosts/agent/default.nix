@@ -58,6 +58,15 @@ in
             ];
           };
           environment.systemPackages = [ pkgs.sbctl ];
+          systemd.services.status-leds = {
+            description = "Hold the disk and battery LEDs dark";
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              ExecStart = "${pkgs.python3}/bin/python3 -I ${./status-leds.py}";
+              Restart = "on-failure";
+              RestartSec = 30;
+            };
+          };
           security.sudo.wheelNeedsPassword = false;
           environment.variables.AGENT_OWNS_MACHINE = "1";
 
