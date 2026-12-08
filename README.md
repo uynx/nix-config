@@ -29,7 +29,8 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `modules/darwin/` | The same for macOS, since nix-darwin has its own module system |
 | `modules/apps/` | One directory per program, holding every tier it needs |
 | `modules/apps/prediction-markets/` | User units for the weather trading project on `agent`, `x86` and `asahi` (`pm-up`, feed recorders, timers and nightly tests) |
-| `modules/apps/personal-assistant/` | Agent-only assistant stack: SimpleX CLI, engine runner (`bridge.ts`), WireGuard browser netns, headless Chromium (`assistant-browser` and `assistant-browser-direct`), `chat-search` and timers |
+| `modules/apps/personal-assistant/` | Agent-only assistant stack: SimpleX CLI, engine runner (`bridge.ts`), WireGuard browser netns, `chat-search` and timers |
+| `modules/apps/agent-browser/` | The AI's own headless Chromium on every host (`assistant-browser run`, `assistant-browser-direct run`, the Agent Browser window for sign-ins), started on first use; Brave on `darwin` |
 | `modules/apps/archmap/` | `archmap`, the one tool that writes each repo's as-built section of `ARCHITECTURE.md` from its code (`gen`) and fails when code and the hand-written Mermaid design disagree (`check`); `archmap --help` holds the design syntax |
 | `modules/apps/assistant-ssh/` | Key-only SSH access to asahi through the trusted Tailscale interface |
 | `modules/apps/brave-vpn-tz/` | Asahi-only user service that keeps Brave's time zone on the Obscura exit's and relaunches Brave when it moves |
@@ -65,7 +66,7 @@ Adding or removing a component is one line in `modules/hosts/<host>/default.nix`
 | `latex` | texlive scheme-full (stable pin) | yes |
 | `media` | obs, mpv, qbittorrent, image tooling | casks OBS/Streamlabs/BlackHole |
 | `comms` | vesktop, whatsapp, rustdesk, SimpleX Chat (`apps/simplex/`, nixpkgs) | whatsapp, rustdesk cask |
-| `web` | brave-origin and its profile launchers, ungoogled-chromium, stripped Firefox | cask Brave + menu shortcuts, stripped Firefox |
+| `web` | brave-origin and its profile launchers, ungoogled-chromium, the agent browser, stripped Firefox | cask Brave + menu shortcuts, stripped Firefox |
 | `secrets` | sops (age), rage, Bitwarden, Ente Auth | Bitwarden, Ente Auth, sops/passwords (needs its own key in `.sops.yaml`) |
 | `cloud` | rclone gdrive + crypt mount (pulls `sops` itself) | needs its own secrets |
 | `privacy` | obscura VPN + egress lockdown + `vpn` | `obscura-vpn` cask, no `vpn` |

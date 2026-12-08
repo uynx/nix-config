@@ -12,23 +12,28 @@ STUBS = {
     'wg': '#!/bin/sh\nprintf "key\\t%s\\n" "$HS"\n',
     'runuser': '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n',
     'systemctl': '#!/bin/sh\necho "systemctl $*" >> "$TRACE"\n',
+    'flock': '#!/bin/sh\necho "flock $*" >> "$TRACE"\n',
     'python3': '#!/bin/sh\necho "python3 netns=${NETNS:-0} $*" >> "$TRACE"\n',
 }
 
 
-def browse(vpn, handshake_age):
+def wrapper(name, env):
     source = Path(__file__).with_name('default.nix').read_text()
-    body = re.search(r'writeShellScriptBin "assistant-browser" \'\'(.*?)\'\';', source, re.S).group(1)
+    body = re.search(r'writeShellScriptBin "%s" \'\'(.*?)\'\';' % name, source, re.S).group(1)
     body = re.sub(r'\$\{[^}]*\}/bin/', '', body).replace('/run/wrappers/bin/', '').replace("''$", '$')
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        for name, text in STUBS.items():
-            (root / name).write_text(text)
-            (root / name).chmod(0o755)
-        env = dict(os.environ, VPN=vpn, HS=str(int(time.time()) - handshake_age if handshake_age is not None else 0),
-                   TRACE=str(root / 'trace'), PATH=folder + ':' + os.environ['PATH'])
-        subprocess.run(['sh', '-c', body, 'assistant-browser', 'run', 'x.py'], env=env, check=True)
+        for stub, text in STUBS.items():
+            (root / stub).write_text(text)
+            (root / stub).chmod(0o755)
+        env = dict(os.environ, TRACE=str(root / 'trace'), PATH=folder + ':' + os.environ['PATH'], **env)
+        subprocess.run(['sh', '-c', body, name, 'run', 'x.py'], env=env, check=True)
         return (root / 'trace').read_text().splitlines()
+
+
+def browse(vpn, handshake_age):
+    return wrapper('assistant-browser', {
+        'VPN': vpn, 'HS': str(int(time.time()) - handshake_age if handshake_age is not None else 0)})
 
 
 def install(root, *triples):
@@ -85,11 +90,27 @@ class BrowserRouteTest(unittest.TestCase):
         self.assertIn('systemctl --user start personal-assistant-browser-direct', trace)
         self.assertTrue(trace[-1].startswith('python3 netns=0 '))
 
+    def test_a_route_switch_waits_for_the_old_browser_to_release_the_lock(self):
+        for vpn, old, new in (('on', 'personal-assistant-browser', 'personal-assistant-browser-direct'),
+                              ('off', 'personal-assistant-browser-direct', 'personal-assistant-browser')):
+            trace = browse(vpn, 30)
+            stop, start = trace.index(f'systemctl --user stop {old}'), trace.index(f'systemctl --user start {new}')
+            self.assertTrue(trace[stop + 1].startswith('flock -w 60 '))
+            self.assertEqual(start, stop + 2)
+
     def test_dead_tunnel_goes_direct(self):
         for age in (1000, None):
             trace = browse('off', age)
             self.assertIn('systemctl --user stop personal-assistant-browser', trace)
             self.assertTrue(trace[-1].startswith('python3 netns=0 '))
+
+
+class DirectTest(unittest.TestCase):
+    def test_starts_the_browser_unit_before_running_the_script(self):
+        trace = wrapper('assistant-browser-direct', {})
+        self.assertEqual(trace[0], 'systemctl --user start personal-assistant-browser-direct')
+        self.assertTrue(trace[1].startswith('python3 netns=0 '))
+        self.assertTrue(trace[1].endswith('ab.py run x.py'))
 
 
 if __name__ == '__main__':
