@@ -16,19 +16,23 @@ STUBS = {
 }
 
 
-def browse(vpn, handshake_age):
+def wrapper(name, env):
     source = Path(__file__).with_name('default.nix').read_text()
-    body = re.search(r'writeShellScriptBin "assistant-browser" \'\'(.*?)\'\';', source, re.S).group(1)
+    body = re.search(r'writeShellScriptBin "%s" \'\'(.*?)\'\';' % name, source, re.S).group(1)
     body = re.sub(r'\$\{[^}]*\}/bin/', '', body).replace('/run/wrappers/bin/', '').replace("''$", '$')
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        for name, text in STUBS.items():
-            (root / name).write_text(text)
-            (root / name).chmod(0o755)
-        env = dict(os.environ, VPN=vpn, HS=str(int(time.time()) - handshake_age if handshake_age is not None else 0),
-                   TRACE=str(root / 'trace'), PATH=folder + ':' + os.environ['PATH'])
-        subprocess.run(['sh', '-c', body, 'assistant-browser', 'run', 'x.py'], env=env, check=True)
+        for stub, text in STUBS.items():
+            (root / stub).write_text(text)
+            (root / stub).chmod(0o755)
+        env = dict(os.environ, TRACE=str(root / 'trace'), PATH=folder + ':' + os.environ['PATH'], **env)
+        subprocess.run(['sh', '-c', body, name, 'run', 'x.py'], env=env, check=True)
         return (root / 'trace').read_text().splitlines()
+
+
+def browse(vpn, handshake_age):
+    return wrapper('assistant-browser', {
+        'VPN': vpn, 'HS': str(int(time.time()) - handshake_age if handshake_age is not None else 0)})
 
 
 def install(root, *triples):
@@ -90,6 +94,14 @@ class BrowserRouteTest(unittest.TestCase):
             trace = browse('off', age)
             self.assertIn('systemctl --user stop personal-assistant-browser', trace)
             self.assertTrue(trace[-1].startswith('python3 netns=0 '))
+
+
+class DirectTest(unittest.TestCase):
+    def test_starts_the_browser_unit_before_running_the_script(self):
+        trace = wrapper('assistant-browser-direct', {})
+        self.assertEqual(trace[0], 'systemctl --user start personal-assistant-browser-direct')
+        self.assertTrue(trace[1].startswith('python3 netns=0 '))
+        self.assertTrue(trace[1].endswith('ab.py run x.py'))
 
 
 if __name__ == '__main__':

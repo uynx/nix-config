@@ -6,8 +6,12 @@ let
       braveOrigin
       launchers
       ungoogledChromium
+      agentBrowser
     ];
-    homeDarwin = [ self.homeModules.braveShortcuts ];
+    homeDarwin = with self.homeModules; [
+      braveShortcuts
+      agentBrowserMac
+    ];
     darwin = [ self.darwinModules.brave ];
   };
 in
