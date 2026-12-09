@@ -52,7 +52,11 @@
               type = "filesystem";
               format = "ext4";
               mountpoint = "/data";
-              mountOptions = [ "nofail" ];
+              mountOptions = [
+                "nofail"
+                "noatime"
+                "commit=60"
+              ];
             };
           };
         };

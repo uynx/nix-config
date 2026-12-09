@@ -27,7 +27,12 @@ in
       ./_hardware-configuration.nix
 
       (
-        { config, pkgs, ... }:
+        {
+          config,
+          lib,
+          pkgs,
+          ...
+        }:
         {
           networking.hostName = "agent";
           nixpkgs.hostPlatform = "x86_64-linux";
@@ -56,6 +61,11 @@ in
               # The ACPI reset and reboot=pci both hang this MSI after systemd-shutdown; do not go back to either.
               "reboot=efi"
             ];
+            # The battery covers power cuts; unattended's 3 s flush kept the /data hard drive seeking nonstop.
+            kernel.sysctl = {
+              "vm.dirty_expire_centisecs" = lib.mkForce 3000;
+              "vm.dirty_writeback_centisecs" = lib.mkForce 1500;
+            };
           };
           environment.systemPackages = [ pkgs.sbctl ];
           systemd.services.status-leds = {
