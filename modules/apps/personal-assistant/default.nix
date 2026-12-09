@@ -179,18 +179,6 @@
               ExecStart = "${pkgs.bun}/bin/bun ${assistantRoot}/settled.ts";
             };
           };
-          personal-assistant-clem = {
-            Unit.Description = "Clem's daily lab applications and read-only mail check";
-            Unit.X-SwitchMethod = "keep-old";
-            Service = {
-              Type = "oneshot";
-              WorkingDirectory = "%h/applications";
-              Environment = environment ++ [ "ONCE_ALARM=personal-assistant-clem" ];
-              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
-              TimeoutStartSec = "4h";
-              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-clem.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/clem-daily.md)\" >> %h/applications/apply.log 2>&1'";
-            };
-          };
           personal-assistant-finishwatch = {
             Unit = {
               Description = "Text Brandon when a hist, training or fit job or a reb on any host ends";
@@ -328,15 +316,6 @@
             };
             Install.WantedBy = [ "timers.target" ];
           };
-          personal-assistant-clem = {
-            Unit.ConditionPathExists = paused;
-            Unit.Description = "Clem's applications at 10 AM Eastern";
-            Timer = {
-              OnCalendar = "*-*-* 10:00:00 America/New_York";
-              Persistent = true;
-            };
-            Install.WantedBy = [ "timers.target" ];
-          };
           personal-assistant-settled = {
             Unit.ConditionPathExists = paused;
             Unit.Description = "Real Kalshi settlement check every ten minutes, clear of the heartbeat scans";
@@ -370,15 +349,6 @@
             Timer = {
               OnCalendar = "*:0/5";
               AccuracySec = "10s";
-            };
-            Install.WantedBy = [ "timers.target" ];
-          };
-          personal-assistant-valkeywatch = {
-            Unit.ConditionPathExists = paused;
-            Unit.Description = "Valkey team repo check every hour";
-            Timer = {
-              OnCalendar = "hourly";
-              AccuracySec = "1min";
             };
             Install.WantedBy = [ "timers.target" ];
           };
