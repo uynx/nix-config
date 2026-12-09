@@ -69,7 +69,7 @@ in
           };
           environment.systemPackages = [ pkgs.sbctl ];
           systemd.services.status-leds = {
-            description = "Hold the disk and battery LEDs dark";
+            description = "Hold the disk and battery LEDs dark and the CPU fan off below 85°C";
             wantedBy = [ "multi-user.target" ];
             serviceConfig = {
               ExecStart = "${pkgs.python3}/bin/python3 -I ${./status-leds.py}";
@@ -77,6 +77,8 @@ in
               RestartSec = 30;
             };
           };
+          # Keeps the CPU cool enough for status-leds to hold the fan off.
+          systemd.tmpfiles.rules = [ "w /sys/devices/system/cpu/intel_pstate/max_perf_pct - - - - 60" ];
           security.sudo.wheelNeedsPassword = false;
           environment.variables.AGENT_OWNS_MACHINE = "1";
 
