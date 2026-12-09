@@ -200,6 +200,14 @@ in
                 workspace.windowAdded.connect(watch);
                 workspace.windowList().forEach(watch);
               '';
+              home.activation.rdallowLoad = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+                q=${pkgs.kdePackages.qttools}/bin/qdbus
+                if $q org.kde.KWin /Scripting >/dev/null 2>&1; then
+                  $q org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript rdallow >/dev/null || true
+                  id=$($q org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript ${config.home.homeDirectory}/.local/share/kwin/scripts/rdallow/contents/code/main.js rdallow)
+                  $q org.kde.KWin /Scripting/Script$id org.kde.kwin.Script.run >/dev/null
+                fi
+              '';
               systemd.user.services.rdallow = {
                 Unit.Description = "Press Enter on the focused RustDesk remote-control box";
                 Service = {
