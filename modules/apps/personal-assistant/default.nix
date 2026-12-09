@@ -352,15 +352,6 @@
             };
             Install.WantedBy = [ "timers.target" ];
           };
-          personal-assistant-valkeywatch = {
-            Unit.ConditionPathExists = paused;
-            Unit.Description = "Valkey team repo check every hour";
-            Timer = {
-              OnCalendar = "hourly";
-              AccuracySec = "1min";
-            };
-            Install.WantedBy = [ "timers.target" ];
-          };
           personal-assistant-rotate = {
             Unit.ConditionPathExists = "!${stateRoot}/AUTOMATIONS_PAUSED";
             Unit.Description = "Fresh personal assistant session at 4 AM Eastern";
