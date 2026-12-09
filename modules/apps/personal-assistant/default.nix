@@ -241,6 +241,21 @@
               ExecStart = "${pkgs.python3}/bin/python3 ${assistantRoot}/nag.py";
             };
           };
+          personal-assistant-valkeywatch = {
+            Unit.Description = "Start a review agent when the Valkey team repo changes";
+            Unit.X-SwitchMethod = "keep-old";
+            Service = {
+              Type = "oneshot";
+              Environment = scriptEnvironment ++ [
+                "ASSISTANT_PORT=5226"
+                "VALKEY_WATCH_REPO=namdavid2904/valkey-disk-catchup"
+                "VALKEY_WATCH_STATE=${stateRoot}/valkey-watch.json"
+              ];
+              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
+              TimeoutStartSec = "2min";
+              ExecStart = "${pkgs.python3}/bin/python3 ${assistantRoot}/valkeywatch.py";
+            };
+          };
           personal-assistant-rotate = {
             Unit.Description = "Request a fresh personal assistant session and handoff";
             Unit.X-SwitchMethod = "keep-old";
@@ -355,6 +370,15 @@
             Timer = {
               OnCalendar = "*:0/5";
               AccuracySec = "10s";
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
+          personal-assistant-valkeywatch = {
+            Unit.ConditionPathExists = paused;
+            Unit.Description = "Valkey team repo check every hour";
+            Timer = {
+              OnCalendar = "hourly";
+              AccuracySec = "1min";
             };
             Install.WantedBy = [ "timers.target" ];
           };
