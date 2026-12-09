@@ -77,8 +77,6 @@ in
               RestartSec = 30;
             };
           };
-          # Keeps the CPU cool enough for status-leds to hold the fan off.
-          systemd.tmpfiles.rules = [ "w /sys/devices/system/cpu/intel_pstate/max_perf_pct - - - - 60" ];
           security.sudo.wheelNeedsPassword = false;
           environment.variables.AGENT_OWNS_MACHINE = "1";
 
@@ -122,7 +120,11 @@ in
             serviceConfig.MemoryLow = "5G";
           };
           # With turbo on the CPU sat at 95 to 97 C under the lanes' load, 3 C below its shutdown trip; off, it holds near 72 C.
-          systemd.tmpfiles.rules = [ "w /sys/devices/system/cpu/intel_pstate/no_turbo - - - - 1" ];
+          systemd.tmpfiles.rules = [
+            "w /sys/devices/system/cpu/intel_pstate/no_turbo - - - - 1"
+            # Keeps the CPU cool enough for status-leds to hold the fan off.
+            "w /sys/devices/system/cpu/intel_pstate/max_perf_pct - - - - 60"
+          ];
           systemd.sleep.settings.Sleep.AllowSuspend = false;
           services.logind.settings.Login.HandleLidSwitch = "ignore";
 
