@@ -8,6 +8,14 @@ import time
 PORT = 0x34C
 BATTERY_LED = (0x2D, 0x06)
 SATA_LED = (0xFDAE0000, 0x5C0, 0x84000600, 0x84000201)
+# The CPU fan's bearing is loud, so its curve is zeroed below ON_AT and restored until the CPU cools to OFF_AT.
+CPU_TEMP, CPU_CURVE = 0xF468, 0xF472
+FAN_CURVE, FAN_OFF = [30, 45, 54, 64, 70, 75, 85], [0] * 7
+ON_AT, OFF_AT = 85, 70
+
+
+def fan_off(was_off, temp):
+    return temp < ON_AT if was_off else temp <= OFF_AT
 
 port = os.open("/dev/port", os.O_RDWR)
 
@@ -31,7 +39,13 @@ mem = os.open("/dev/mem", os.O_RDWR | os.O_SYNC)
 pad = mmap.mmap(mem, 0x1000, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE, offset=base)
 
 reg, mask = BATTERY_LED
+off = None
 while True:
+    want = fan_off(off is not False, ec_rd(CPU_TEMP))
+    if want != off:
+        for i, v in enumerate(FAN_OFF if want else FAN_CURVE):
+            ec_wr(CPU_CURVE + i, v)
+        off = want
     if struct.unpack_from("<I", pad, off)[0] == native:
         struct.pack_into("<I", pad, off, dark)
     v = ec_rd(reg)

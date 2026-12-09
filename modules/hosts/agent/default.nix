@@ -69,7 +69,7 @@ in
           };
           environment.systemPackages = [ pkgs.sbctl ];
           systemd.services.status-leds = {
-            description = "Hold the disk and battery LEDs dark";
+            description = "Hold the disk and battery LEDs dark and the CPU fan off below 85°C";
             wantedBy = [ "multi-user.target" ];
             serviceConfig = {
               ExecStart = "${pkgs.python3}/bin/python3 -I ${./status-leds.py}";
@@ -120,7 +120,11 @@ in
             serviceConfig.MemoryLow = "5G";
           };
           # With turbo on the CPU sat at 95 to 97 C under the lanes' load, 3 C below its shutdown trip; off, it holds near 72 C.
-          systemd.tmpfiles.rules = [ "w /sys/devices/system/cpu/intel_pstate/no_turbo - - - - 1" ];
+          systemd.tmpfiles.rules = [
+            "w /sys/devices/system/cpu/intel_pstate/no_turbo - - - - 1"
+            # Keeps the CPU cool enough for status-leds to hold the fan off.
+            "w /sys/devices/system/cpu/intel_pstate/max_perf_pct - - - - 60"
+          ];
           systemd.sleep.settings.Sleep.AllowSuspend = false;
           services.logind.settings.Login.HandleLidSwitch = "ignore";
 
