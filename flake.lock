@@ -147,11 +147,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796676218,
-        "narHash": "sha256-EyuYIgWgkbFl8xgHlIFr/5bZLhodge8AYVWKnc/bGm8=",
+        "lastModified": 1796912355,
+        "narHash": "sha256-wqU68YYaaIq4x24qBe3IrlnOwxrB5DPYrHY2gbDIcWs=",
         "owner": "nix-community",
         "repo": "disko",
-        "rev": "4c5311618475463ea759d4a6f8db95e135e665e4",
+        "rev": "e1bafa5eb173b5449fd61e5cb39ec175418fb15e",
         "type": "github"
       },
       "original": {
@@ -516,12 +516,12 @@
         ]
       },
       "locked": {
-        "lastModified": 1796818278,
-        "narHash": "sha256-UDbZeGnNNjHPmTHEBTT4+g99kAHvrhlDXXa0uiOWQ3w=",
-        "rev": "e87288a41938a084dc87b761627fcff734fe8eb1",
-        "revCount": 2501,
+        "lastModified": 1796864769,
+        "narHash": "sha256-XcOK2DSuA0mAGNEpVyW9cffzc0SqEN7YtWn+FU0zV3A=",
+        "rev": "6aeca6d08f214472307be8f701f398307e2d0567",
+        "revCount": 2504,
         "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/nix-darwin/nix-darwin/0.1.2501%2Brev-e87288a41938a084dc87b761627fcff734fe8eb1/01a25ac9-ffd8-7090-ac6c-b6bc451e8f9c/source.tar.gz"
+        "url": "https://api.flakehub.com/f/pinned/nix-darwin/nix-darwin/0.1.2504%2Brev-6aeca6d08f214472307be8f701f398307e2d0567/01a25d89-f241-71c0-b54b-b998b0fd4102/source.tar.gz"
       },
       "original": {
         "type": "tarball",
@@ -798,11 +798,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796852428,
-        "narHash": "sha256-i81R+TFmC3Nk69m2Kq43Iu73Ukq4WMXnjP1nn76ArDk=",
+        "lastModified": 1796906548,
+        "narHash": "sha256-MFhyOkyKsMDJB/R8HGPnO3YtQ8S/iitOrsjGEmTGg+k=",
         "owner": "NotAShelf",
         "repo": "nvf",
-        "rev": "8ec53a00086e4edc7ac233eaf4c09ca34ead9907",
+        "rev": "df3750964626e6ff51ccf990cad4999cbf45de36",
         "type": "github"
       },
       "original": {
