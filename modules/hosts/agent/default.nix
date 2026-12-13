@@ -11,6 +11,7 @@ in
       predictionMarkets
       unattended
       personalAssistant
+      siteBlock
       ipadDns
       # `reb switch` flips ./desktop between niri and kde; kde because RustDesk needs KWin's RemoteDesktop portal.
       (
