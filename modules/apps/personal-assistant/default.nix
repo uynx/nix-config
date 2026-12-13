@@ -1,12 +1,16 @@
 { self, ... }:
 {
   flake.nixosModules.personalAssistant =
-    { pkgs, lib, ... }:
+    { config, pkgs, lib, ... }:
     let
       assistantRoot = self.lib.pm.assistant;
       stateRoot = "${self.lib.user.home}/.local/state/personal-assistant";
       engine = import ./_engine.nix { root = assistantRoot; };
       simplex = pkgs.callPackage ./_simplex-cli.nix { };
+      chromiumPolicy = config.environment.etc."chromium/policies/managed/site-block.json".source;
+      subletPolicy = pkgs.runCommand "assistant-sublet-chromium-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
+        jq '.URLAllowlist |= ((. // []) + ["https://.facebook.com", "https://.www.facebook.com"] | unique)' ${chromiumPolicy} > "$out"
+      '';
       environment = [
         "AGENT_OWNS_MACHINE=1"
         "ASSISTANT_ROOT=${assistantRoot}"
@@ -41,6 +45,10 @@
       ];
       home-manager.users.uynx = {
         agentBrowser.vpn = true;
+        agentBrowser.headlessPolicy = {
+          original = chromiumPolicy;
+          replacement = subletPolicy;
+        };
         shellHooks.rebSnapshot = ''
           if test -f ${assistantRoot}/bun.lock
             ${pkgs.bun}/bin/bun install --cwd ${assistantRoot} --frozen-lockfile --omit=optional; or return

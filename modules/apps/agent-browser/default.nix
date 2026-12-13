@@ -26,6 +26,9 @@
       chromium = "${pkgs.ungoogled-chromium}/bin/chromium --user-data-dir=${profile} --remote-debugging-port=9333 --window-size=1280,900 --no-first-run --no-default-browser-check --password-store=basic --extension-mime-request-handling=always-prompt-for-install --disable-features=DisableLoadExtensionCommandLineSwitch --load-extension=${
         lib.concatMapStringsSep "," (e: "${extensionsRoot}/${e.id}/${e.version}") files.extensions
       }";
+      policy = config.agentBrowser.headlessPolicy;
+      headless = lib.optionalString (policy != null)
+        "${pkgs.bubblewrap}/bin/bwrap --dev-bind / / --ro-bind ${policy.replacement} ${policy.original} -- ";
       # Sites flag the HeadlessChrome token with harder challenges, so the browser reports a stock desktop Chrome.
       userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${lib.versions.major pkgs.ungoogled-chromium.version}.0.0.0 Safari/537.36";
       netns = "/run/wrappers/bin/sudo -E ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.util-linux}/bin/runuser --preserve-environment -u ${user} -- ";
@@ -34,7 +37,7 @@
         Service = {
           ExecStartPre = "${prepare}";
           # A stopped Chromium outlives its unit by up to 45 s and a closing window by 12 s, still holding the lock, so a start waits for it.
-          ExecStart = "${prefix}${pkgs.util-linux}/bin/flock -w 60 -E 0 ${lock} ${chromium} --headless=new --user-agent='${userAgent}'";
+          ExecStart = "${prefix}${pkgs.util-linux}/bin/flock -w 60 -E 0 ${lock} ${headless}${chromium} --headless=new --user-agent='${userAgent}'";
           Environment = "PATH=/run/wrappers/bin:/etc/profiles/per-user/${user}/bin:/run/current-system/sw/bin";
           UMask = "0077";
           Restart = "on-failure";
@@ -80,6 +83,16 @@
     in
     {
       options.agentBrowser.vpn = lib.mkEnableOption "routing the agent browser through the assistant-browser network namespace while its tunnel is live";
+      options.agentBrowser.headlessPolicy = lib.mkOption {
+        type = lib.types.nullOr (lib.types.submodule {
+          options = {
+            original = lib.mkOption { type = lib.types.path; };
+            replacement = lib.mkOption { type = lib.types.path; };
+          };
+        });
+        default = null;
+        description = "Managed Chromium policy substituted inside the headless services' mount namespace.";
+      };
 
       config = {
         home.packages = [
