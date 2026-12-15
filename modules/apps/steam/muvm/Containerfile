@@ -1,11 +1,11 @@
-FROM quay.io/fedora/fedora-minimal@sha256:bb9a3ce2596304c0aed0868ad2d918e78721efc6c2b21cab9656e20da02a07bd
+FROM quay.io/fedora/fedora-minimal@sha256:f3f562b71da816c3da2bfd6f2ce5c190988a030a6592d87995e9fb7479d92144
 
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
     dnf install -y --setopt=keepcache=True --setopt=max_parallel_downloads=20 "dnf5-command(copr)" && \
     dnf copr enable -y @asahi/fedora-remix-scripts && \
     dnf copr enable -y @asahi/steam && \
     dnf install -y --setopt=keepcache=True --setopt=max_parallel_downloads=20 \
-      asahi-platform-metapackage-fex-0-29.fc44.aarch64 \
+      asahi-platform-metapackage-fex-0-30.fc44.aarch64 \
       muvm-0.7.0-1.fc44.aarch64 \
       libkrun-1.19.8-1.fc44.aarch64 \
       libkrunfw-5.6.2-1.fc44.aarch64 \

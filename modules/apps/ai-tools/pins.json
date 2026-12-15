@@ -1,23 +1,23 @@
 {
   "claude-code": {
-    "version": "2.1.341",
+    "version": "2.1.347",
     "hash": {
-      "aarch64-linux": "sha256-tAb7gQ3xBkNBa2aZvKsMZKS7bHp2a1wJpZGuD30/a5E=",
-      "x86_64-linux": "sha256-ftV1k3QkdE4kTxZWDXFDjB9Od/PRSHsk0VPSdQ60uqo="
+      "aarch64-linux": "sha256-3kvDXbmLT+Cev7Iu9AWqL3E7b7UXiVQLgq+Q12XDSHQ=",
+      "x86_64-linux": "sha256-Tk7qmUym62hKwWG4l+GHGqKG2QC1fNegqBPJbNw5T7k="
     }
   },
   "codex": {
-    "version": "0.175.0",
+    "version": "0.177.4",
     "hash": {
-      "aarch64-linux": "sha256-es1ooleRPWLalfVHyQ9c/myrFMTCPhdBhqYDX5AhdCM=",
-      "x86_64-linux": "sha256-7TTiKJrmN/e/K7ehKNZZj/jhTx7itpSSVr7dV9FvzOc="
+      "aarch64-linux": "sha256-vcfp9WRbrfqsWvJvFH58iFurlemGYsTU1J/M/7D5Cxw=",
+      "x86_64-linux": "sha256-WeGjnCb++nncdXqqoL3LVBbWiwyyfw+BC2P2U8NwkYI="
     }
   },
   "grok": {
-    "version": "1.0.106",
+    "version": "1.0.112",
     "hash": {
-      "aarch64-linux": "sha256-I1YSpWVEVXvvjKwbQ4ShwX6BffhX5kDz+UWi2Ej97BM=",
-      "x86_64-linux": "sha256-c+bg3Lc36F6tH0Ywc/rhJmImJJPku8TfU2gEKuC/oc0="
+      "aarch64-linux": "sha256-nG309l8nmJKYJgtSvCBkBEcrK4eLgDzwlBFfusB7nSc=",
+      "x86_64-linux": "sha256-zq/RHjn5emCLf/RnvHgwpPIQKuXKJGVEXwMsEuIjMUU="
     }
   }
 }
