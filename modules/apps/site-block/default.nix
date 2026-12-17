@@ -28,6 +28,7 @@ let
     "threads.com"
     "bsky.app"
     "twitch.tv"
+    "rumble.com"
     "9gag.com"
     "4chan.org"
   ];
