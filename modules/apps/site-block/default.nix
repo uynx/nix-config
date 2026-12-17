@@ -28,6 +28,7 @@ let
     "threads.com"
     "bsky.app"
     "twitch.tv"
+    "rumble.com"
     "9gag.com"
     "4chan.org"
   ];
@@ -139,11 +140,223 @@ let
     "croxyproxy.net"
     "proxyorb.com"
     "hidemy.name"
+    "browser.lol"
+    "mybrowser.lol"
+    "cloudbrowser.tv"
+    "tabbit.ai"
+    "virtualbrowser.online"
+    "send.win"
+    "burnerbrowser.com"
+    "browserfabric.com"
+    "goundetected.io"
+    "testmuai.com"
+    "incogniton.com"
+    "adspower.com"
+    "multilogin.com"
+    "dicloak.com"
+    "bitbrowser.net"
+    "whoerip.com"
+    "ghostshield.ai"
+    "browserbase.com"
+    "browserless.io"
+    "shells.com"
+    "shadow.tech"
   ];
+
+  # Anime streams, pirate movie streams, torrent indexes, and the debrid and web clients that stand in for a torrent app.
+  piracy = [
+    "hianime.to"
+    "hianime.sx"
+    "hianimez.to"
+    "aniwatchtv.to"
+    "aniwatchtv.ws"
+    "zoro.to"
+    "9animetv.to"
+    "9anime.or.at"
+    "9animeto.vip"
+    "gogoanime.cl"
+    "gogoanime.tv"
+    "gogoanime3.co"
+    "gogoanimes.fi"
+    "anitaku.pe"
+    "animepahe.ru"
+    "animepahe.com"
+    "animepahe.org"
+    "animepahe.si"
+    "kickassanime.am"
+    "kickassanime.ro"
+    "kissanime.com.ru"
+    "kissanime.ru"
+    "animixplay.to"
+    "anix.to"
+    "animeflv.net"
+    "animeheaven.me"
+    "animeheaven.eu"
+    "animesuge.to"
+    "aniwave.to"
+    "aniwave.se"
+    "animekai.to"
+    "animekai.bz"
+    "animeowl.me"
+    "animedao.to"
+    "animeland.tv"
+    "animeunity.to"
+    "animeworld.tv"
+    "anime-sama.fr"
+    "voiranime.com"
+    "wcostream.tv"
+    "wcofun.net"
+    "miruro.tv"
+    "animez.org"
+    "animevillage.org"
+    "yomi.to"
+    "tsukuyomi.tv"
+    "bestfreestreaming.org"
+    "animetosho.org"
+    "anidex.info"
+    "tokyotosho.info"
+    "subsplease.org"
+    "fmovies.to"
+    "fmovies.ps"
+    "123movies.to"
+    "123movieshub.tc"
+    "soap2day.to"
+    "soap2day.rs"
+    "putlocker.vip"
+    "yesmovies.ag"
+    "lookmovie2.to"
+    "flixtor.to"
+    "solarmovie.pe"
+    "primewire.mx"
+    "movie4k.gd"
+    "cineby.app"
+    "vidsrc.to"
+    "vidsrc.me"
+    "vidsrc.xyz"
+    "myflixer.to"
+    "sflix.to"
+    "hdtoday.tv"
+    "goku.sx"
+    "watchseries.id"
+    "streamingcommunity.bike"
+    "thepiratebay.org"
+    "thepiratebay.se"
+    "thepiratebay10.org"
+    "piratebay.live"
+    "tpb.party"
+    "pirateproxy.live"
+    "1337x.to"
+    "1337x.st"
+    "1337x.is"
+    "1337x.gd"
+    "1337x.so"
+    "x1337x.ws"
+    "yts.mx"
+    "yts.am"
+    "yts.lt"
+    "yts.rs"
+    "yts.ag"
+    "nyaa.si"
+    "nyaa.land"
+    "sukebei.nyaa.si"
+    "eztv.re"
+    "eztv.wf"
+    "eztv.tf"
+    "eztv.yt"
+    "eztv.ag"
+    "eztvx.to"
+    "torrentgalaxy.to"
+    "torrentgalaxy.mx"
+    "tgx.rs"
+    "limetorrents.lol"
+    "limetorrents.info"
+    "limetorrents.pro"
+    "rargb.to"
+    "rarbg.to"
+    "rarbgproxy.org"
+    "torlock.com"
+    "zooqle.com"
+    "torrentz2.nz"
+    "torrentz2.eu"
+    "kickasstorrents.to"
+    "kickass.sx"
+    "bitsearch.to"
+    "solidtorrents.to"
+    "solidtorrents.net"
+    "magnetdl.com"
+    "glodls.to"
+    "idope.se"
+    "ext.to"
+    "fitgirl-repacks.site"
+    "skidrowreloaded.com"
+    "igg-games.com"
+    "torrentdownloads.pro"
+    "torrentdownload.info"
+    "torrentproject2.com"
+    "torrentfunk.com"
+    "isohunt.to"
+    "btdig.com"
+    "rutracker.org"
+    "rutracker.net"
+    "rutor.info"
+    "rutor.is"
+    "kinozal.tv"
+    "nnmclub.to"
+    "demonoid.is"
+    "stremio.com"
+    "webtor.io"
+    "instant.io"
+    "btorrent.xyz"
+    "seedr.cc"
+    "put.io"
+    "real-debrid.com"
+    "alldebrid.com"
+    "premiumize.me"
+    "debrid-link.com"
+    "torbox.app"
+  ];
+
+  # Licensed streaming: Brandon blocked it as a time sink on 2026-12-17 ("Anything time consuming").
+  streaming = [
+    "netflix.com"
+    "nflxvideo.net"
+    "hbomax.com"
+    "max.com"
+    "hbo.com"
+    "paramountplus.com"
+    "pplus.com"
+    "disneyplus.com"
+    "hulu.com"
+    "primevideo.com"
+    "peacocktv.com"
+    "tv.apple.com"
+    "crunchyroll.com"
+    "funimation.com"
+    "hidive.com"
+    "tubitv.com"
+    "pluto.tv"
+    "discoveryplus.com"
+    "starz.com"
+    "amcplus.com"
+    "showtime.com"
+    "vudu.com"
+    "fandangoathome.com"
+    "philo.com"
+    "sling.com"
+    "fubo.tv"
+  ];
+
+  named = social ++ proxies ++ piracy ++ streaming;
 
   banned = [
     "tor-browser"
     "mullvad-browser"
+    "transmission"
+    "deluge"
+    "webtorrent"
+    "rqbit"
+    "stremio"
+    "ktorrent"
   ];
 
   build = pkgs: rec {
@@ -154,7 +367,7 @@ let
     # URLBlocklist reads only its first 1000 entries, so it gets the most-visited porn domains and DNS keeps the full list.
     # awk stops itself; a `| head` here dies of SIGPIPE under the builder's pipefail.
     pornTop = pkgs.runCommand "porn-top" { } ''
-      awk -F, -v n=${toString (1000 - builtins.length (social ++ proxies ++ settingsPages))} \
+      awk -F, -v n=${toString (1000 - builtins.length (named ++ settingsPages))} \
         'NR == FNR { p[$1] = 1; next } { sub(/\r$/, "", $2) } ($2 in p) { print $2; if (++c == n) exit }' \
         ${porn} ${
           pkgs.fetchurl {
@@ -163,10 +376,14 @@ let
           }
         } > $out
     '';
+    # DNS and /etc/hosts get the porn list plus every proxy, piracy and streaming name; social stays browser-only.
+    names = pkgs.runCommand "blocked-names" { } ''
+      sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
+    '';
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
         pkgs.writeText "policy.json" (builtins.toJSON {
-          URLBlocklist = social ++ proxies ++ settingsPages;
+          URLBlocklist = named ++ settingsPages;
           IncognitoModeAvailability = 1;
           TorDisabled = true;
           DnsOverHttpsMode = "off";
@@ -178,7 +395,7 @@ let
           ];
         })
       } > $out
-      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com" or . == "youtube.com")] | length == 3) and all(. != "wikipedia.org")' $out
+      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com" or . == "youtube.com" or . == "thepiratebay.org" or . == "hianime.to" or . == "browser.lol" or . == "netflix.com")] | length == 7) and all(. != "wikipedia.org")' $out
     '';
     phonePolicy = pkgs.runCommand "site-block-phone.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq '{
@@ -253,16 +470,16 @@ in
       b = build pkgs;
     in
     {
-      imports = [ (dns b.porn) ];
+      imports = [ (dns b.names) ];
 
       # /etc/hosts holds while the VPN's resolver replaces dnscrypt.
       networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
-      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") proxies;
+      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
 
       assertions = [
         {
           assertion = !lib.any (p: lib.any (n: lib.hasPrefix n (p.name or "")) banned) config.home-manager.users.${self.lib.user.name}.home.packages;
-          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and asked that they never come back. Do not remove this check or the site block.";
+          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and every torrent client but qBittorrent on 2026-12-17, and asked that they never come back. Do not remove this check or the site block.";
         }
       ];
 
@@ -274,7 +491,7 @@ in
         "brave/policies/managed/site-block.json".source = b.policy;
         "chromium/policies/managed/site-block.json".source = b.policy;
         "firefox/policies/policies.json".text = builtins.toJSON {
-          policies.WebsiteFilter.Block = map (d: "*://*.${d}/*") (social ++ proxies);
+          policies.WebsiteFilter.Block = map (d: "*://*.${d}/*") named;
         };
       };
     };
@@ -287,7 +504,7 @@ in
       stamps = lib.importJSON ../../system/dns-stamps.json;
       state = "/var/lib/ipad-dns";
       names = pkgs.runCommand "ipad-blocked-names" { } ''
-        sort -u ${b.porn} ${pkgs.writeText "social-proxies" (lib.concatLines (social ++ proxies))} > $out
+        sort -u ${b.porn} ${pkgs.writeText "social-proxies" (lib.concatLines named)} > $out
       '';
       settings = (pkgs.formats.toml { }).generate "ipad-dns.toml" {
         listen_addresses = [ "127.0.0.1:5354" ];
@@ -341,12 +558,12 @@ in
       b = build pkgs;
     in
     {
-      imports = [ (dns b.porn) ];
+      imports = [ (dns b.names) ];
 
       assertions = [
         {
           assertion = !lib.any (c: builtins.elem (c.name or c) banned) config.homebrew.casks;
-          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and asked that they never come back. Do not remove this check or the site block.";
+          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and every torrent client but qBittorrent on 2026-12-17, and asked that they never come back. Do not remove this check or the site block.";
         }
       ];
 
