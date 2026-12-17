@@ -22,6 +22,12 @@
         OBSCURA_VERSION = builtins.readFile upstream.version;
       });
 
+      # A switch starts obscura-connect before rebPostSwitch restarts the daemon, and a client of another version is refused.
+      daemonClient = ''
+        IFS= read -r -d "" bin 2>/dev/null < /proc/$(${pkgs.systemd}/bin/systemctl show -p MainPID --value obscura.service)/cmdline
+        [ -x "$bin" ] || bin=${obscura}/bin/obscura
+      '';
+
       lockdown-rules = pkgs.writeText "obscura-lockdown.nft" ''
         table inet obscura-lockdown
         delete table inet obscura-lockdown
@@ -134,11 +140,15 @@
             RemainAfterExit = true;
             ExecStartPre = lib.mkIf hasAccount (
               pkgs.writeShellScript "obscura-login" ''
-                ${obscura}/bin/obscura status 2>&1 | ${pkgs.gnugrep}/bin/grep -q 'Not logged in' || exit 0
-                ${pkgs.coreutils}/bin/timeout 60 ${obscura}/bin/obscura login "$(< ${config.sops.secrets.obscura-account.path})"
+                ${daemonClient}
+                "$bin" status 2>&1 | ${pkgs.gnugrep}/bin/grep -q 'Not logged in' || exit 0
+                ${pkgs.coreutils}/bin/timeout 60 "$bin" login "$(< ${config.sops.secrets.obscura-account.path})"
               ''
             );
-            ExecStart = "${pkgs.coreutils}/bin/timeout 90 ${obscura}/bin/obscura connect";
+            ExecStart = pkgs.writeShellScript "obscura-connect" ''
+              ${daemonClient}
+              exec ${pkgs.coreutils}/bin/timeout 90 "$bin" connect
+            '';
             TimeoutStartSec = 120;
             SuccessExitStatus = "SIGTERM 124";
           };
