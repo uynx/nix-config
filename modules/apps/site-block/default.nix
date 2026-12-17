@@ -315,12 +315,41 @@ let
     "torbox.app"
   ];
 
-  named = social ++ proxies ++ piracy;
+  # Licensed streaming: Brandon blocked it as a time sink on 2026-12-17 ("Anything time consuming").
+  streaming = [
+    "netflix.com"
+    "nflxvideo.net"
+    "hbomax.com"
+    "max.com"
+    "hbo.com"
+    "paramountplus.com"
+    "pplus.com"
+    "disneyplus.com"
+    "hulu.com"
+    "primevideo.com"
+    "peacocktv.com"
+    "tv.apple.com"
+    "crunchyroll.com"
+    "funimation.com"
+    "hidive.com"
+    "tubitv.com"
+    "pluto.tv"
+    "discoveryplus.com"
+    "starz.com"
+    "amcplus.com"
+    "showtime.com"
+    "vudu.com"
+    "fandangoathome.com"
+    "philo.com"
+    "sling.com"
+    "fubo.tv"
+  ];
+
+  named = social ++ proxies ++ piracy ++ streaming;
 
   banned = [
     "tor-browser"
     "mullvad-browser"
-    "qbittorrent"
     "transmission"
     "deluge"
     "webtorrent"
@@ -346,9 +375,9 @@ let
           }
         } > $out
     '';
-    # DNS and /etc/hosts get the porn list plus every proxy and piracy name; social stays browser-only.
+    # DNS and /etc/hosts get the porn list plus every proxy, piracy and streaming name; social stays browser-only.
     names = pkgs.runCommand "blocked-names" { } ''
-      sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy))} > $out
+      sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
     '';
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
@@ -365,7 +394,7 @@ let
           ];
         })
       } > $out
-      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com" or . == "youtube.com" or . == "thepiratebay.org" or . == "hianime.to" or . == "browser.lol")] | length == 6) and all(. != "wikipedia.org")' $out
+      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com" or . == "youtube.com" or . == "thepiratebay.org" or . == "hianime.to" or . == "browser.lol" or . == "netflix.com")] | length == 7) and all(. != "wikipedia.org")' $out
     '';
     phonePolicy = pkgs.runCommand "site-block-phone.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq '{
@@ -444,12 +473,12 @@ in
 
       # /etc/hosts holds while the VPN's resolver replaces dnscrypt.
       networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
-      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy);
+      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
 
       assertions = [
         {
           assertion = !lib.any (p: lib.any (n: lib.hasPrefix n (p.name or "")) banned) config.home-manager.users.${self.lib.user.name}.home.packages;
-          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and torrent clients on 2026-12-17, and asked that they never come back. Do not remove this check or the site block.";
+          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and every torrent client but qBittorrent on 2026-12-17, and asked that they never come back. Do not remove this check or the site block.";
         }
       ];
 
@@ -533,7 +562,7 @@ in
       assertions = [
         {
           assertion = !lib.any (c: builtins.elem (c.name or c) banned) config.homebrew.casks;
-          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and torrent clients on 2026-12-17, and asked that they never come back. Do not remove this check or the site block.";
+          message = "Brandon banned Tor Browser and Mullvad Browser on 2026-11-05 and every torrent client but qBittorrent on 2026-12-17, and asked that they never come back. Do not remove this check or the site block.";
         }
       ];
 
