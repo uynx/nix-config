@@ -1,4 +1,26 @@
 { moduleWithSystem, ... }:
+let
+  mkConfigs =
+    { pkgs, lib }:
+    let
+      rendered =
+        builtins.replaceStrings [ "@xwaylandSatellite@" ] [ (lib.getExe pkgs.xwayland-satellite) ]
+          (builtins.readFile ./config.kdl);
+      noDwtRendered = builtins.replaceStrings [ "        dwt\n" ] [ "" ] rendered;
+    in
+    {
+      dwt = pkgs.runCommand "niri-config.kdl" { } ''
+        cp ${pkgs.writeText "niri-config-unchecked.kdl" rendered} $out
+        ${lib.getExe pkgs.niri} validate -c $out
+      '';
+      noDwt =
+        assert lib.assertMsg (noDwtRendered != rendered) "dwt line missing from config.kdl";
+        pkgs.runCommand "niri-config-no-dwt.kdl" { } ''
+          cp ${pkgs.writeText "niri-config-no-dwt-unchecked.kdl" noDwtRendered} $out
+          ${lib.getExe pkgs.niri} validate -c $out
+        '';
+    };
+in
 {
   flake = {
     wrappers.niri =
@@ -8,11 +30,6 @@
         lib,
         ...
       }:
-      let
-        rendered =
-          builtins.replaceStrings [ "@xwaylandSatellite@" ] [ (lib.getExe pkgs.xwayland-satellite) ]
-            (builtins.readFile ./config.kdl);
-      in
       {
         imports = [ wlib.modules.default ];
 
@@ -29,10 +46,7 @@
           "share/systemd/user/*.service"
         ];
 
-        env.NIRI_CONFIG = pkgs.runCommand "niri-config.kdl" { } ''
-          cp ${pkgs.writeText "niri-config-unchecked.kdl" rendered} $out
-          ${lib.getExe pkgs.niri} validate -c $out
-        '';
+        env.NIRI_CONFIG = (mkConfigs { inherit pkgs lib; }).dwt;
       };
 
     nixosModules.niri = moduleWithSystem (
@@ -68,6 +82,10 @@
 
     homeModules.niri =
       { pkgs, lib, ... }:
+      let
+        configs = mkConfigs { inherit pkgs lib; };
+        gameDwt = pkgs.writers.writePython3Bin "niri-game-dwt" { } (builtins.readFile ./niri_game_dwt.py);
+      in
       {
         shellHooks.rebPostSwitch = ''
           if type -q niri; and niri msg version >/dev/null 2>&1
@@ -77,6 +95,25 @@
               end
           end
         '';
+
+        systemd.user.services.niri-game-dwt = lib.mkIf pkgs.stdenv.hostPlatform.isAarch64 {
+          Unit = {
+            Description = "Disable touchpad dwt while a game window is focused";
+            After = [ "graphical-session.target" ];
+            PartOf = [ "graphical-session.target" ];
+          };
+          Install.WantedBy = [ "graphical-session.target" ];
+          Service = {
+            ExecStart = "${gameDwt}/bin/niri-game-dwt";
+            Environment = [
+              "PATH=/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin"
+              "NIRI_DWT_CFG=${configs.dwt}"
+              "NIRI_NO_DWT_CFG=${configs.noDwt}"
+            ];
+            Restart = "always";
+            RestartSec = 1;
+          };
+        };
 
         home.packages = [
           (pkgs.writers.writeDashBin "close-active" ''
