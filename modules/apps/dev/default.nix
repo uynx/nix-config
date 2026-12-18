@@ -34,7 +34,10 @@
     programs = {
       go.enable = true;
       cargo.enable = true;
-      java.enable = true;
+      java = {
+        enable = true;
+        package = pkgs.jdk27;
+      };
       bun.enable = true;
       vscodium.enable = true;
       lazydocker.enable = true;
