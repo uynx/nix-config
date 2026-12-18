@@ -1,4 +1,4 @@
-FROM quay.io/fedora/fedora-minimal@sha256:0998998082034bbf957a536d5ebff97e4f3737b71e38aa63f9df6c7a75bfd5ca
+FROM quay.io/fedora/fedora-minimal@sha256:a387a48546979f3e8a81fa71b3cce7a9232e12123566485709725fa6e69b5eca
 
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
     dnf install -y --setopt=keepcache=True --setopt=max_parallel_downloads=20 "dnf5-command(copr)" && \
@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5 \
       gtk2-2.24.33-27.fc44.aarch64 \
       ibus-1.5.34-4.fc44.aarch64 \
       NetworkManager-1.56.1-2.fc44.aarch64 \
-      nss-3.134.0-1.fc44.aarch64 \
+      nss-3.135.0-1.fc44.aarch64 \
       openal-soft-1.24.2-6.fc44.aarch64 \
       libvdpau-1.5-11.fc44.aarch64 \
       fontconfig-devel-2.17.0-5.fc44.aarch64 \
