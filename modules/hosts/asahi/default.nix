@@ -24,7 +24,12 @@
       ./_hardware-configuration.nix
       inputs.nixos-apple-silicon.nixosModules.apple-silicon-support
 
-      { networking.hostName = "asahi"; }
+      {
+        networking.hostName = "asahi";
+        networking.firewall.extraCommands = inputs.nixpkgs.lib.mkAfter ''
+          iptables -A nixos-fw -p tcp -s 10.0.0.0/24 --dport 25565 -j nixos-fw-accept
+        '';
+      }
       # SDDM's Weston runs the 3024x1890 panel at scale 1, so the stock 24 px cursor is tiny.
       { services.displayManager.sddm.settings.Theme.CursorSize = 48; }
       {
