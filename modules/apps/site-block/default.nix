@@ -379,7 +379,7 @@ let
     # DNS and /etc/hosts get the porn list plus every proxy, piracy and streaming name; social stays browser-only.
     names = pkgs.runCommand "blocked-names" { } ''
       # sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
-      ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
+      cat ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
     '';
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
