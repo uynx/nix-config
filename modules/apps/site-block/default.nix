@@ -378,7 +378,8 @@ let
     '';
     # DNS and /etc/hosts get the porn list plus every proxy, piracy and streaming name; social stays browser-only.
     names = pkgs.runCommand "blocked-names" { } ''
-      sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
+      # sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
+      cat ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
     '';
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
@@ -473,8 +474,8 @@ in
       imports = [ (dns b.names) ];
 
       # /etc/hosts holds while the VPN's resolver replaces dnscrypt.
-      networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
-      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
+      # networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
+      # networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
 
       assertions = [
         {
