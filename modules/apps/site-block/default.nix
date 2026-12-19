@@ -369,7 +369,7 @@ let
     pornTop = pkgs.runCommand "porn-top" { } ''
       awk -F, -v n=${toString (1000 - builtins.length (named ++ settingsPages))} \
         'NR == FNR { p[$1] = 1; next } { sub(/\r$/, "", $2) } ($2 in p) { print $2; if (++c == n) exit }' \
-        ${''} ${
+        ${porn} ${
           pkgs.fetchurl {
             url = "https://tranco-list.eu/download/947N2/1000000";
             hash = "sha256-87PxyBszP0NtFuG+KtG/cvlfoRoneG9fAELyWLjzgt8=";
@@ -378,7 +378,8 @@ let
     '';
     # DNS and /etc/hosts get the porn list plus every proxy, piracy and streaming name; social stays browser-only.
     names = pkgs.runCommand "blocked-names" { } ''
-      sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
+      # sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
+      ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
     '';
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
