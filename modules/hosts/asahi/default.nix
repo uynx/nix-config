@@ -30,6 +30,75 @@
           iptables -A nixos-fw -p tcp -s 10.0.0.0/24 --dport 25565 -j nixos-fw-accept
         '';
       }
+      # Drop j314 lookahead latency, remove uclamp=128/duplicate module-rt, and grant SCHED_FIFO without rtkit boot race.
+      (
+        let
+          rtLimits = {
+            LimitRTPRIO = 88;
+            LimitNICE = -15;
+          };
+          oldRtBlock = ''
+            # Clamp util to keep Pipewire on ecores
+            context.modules = [
+            	{ name = libpipewire-module-rt
+                    args = {
+                        nice.level    = -11
+                        #rt.prio      = 88
+                        #rt.time.soft = -1
+                        #rt.time.hard = -1
+                        uclamp.min = 0
+                        uclamp.max = 128
+                    }
+                    flags = [ ifexists nofail ]
+                }
+            ]'';
+          pwRtArgs = ''
+            module.rt.args = {
+                rt.time.soft = 2000000
+                rt.time.hard = 2000000
+            }'';
+          wpRtArgs = ''
+            module.rt.args = {
+                nice.level   = -11
+                rt.prio      = 88
+                rt.time.soft = 2000000
+                rt.time.hard = 2000000
+            }'';
+        in
+        {
+          nixpkgs.overlays = [
+            (final: prev: {
+              asahi-audio = prev.asahi-audio.overrideAttrs (old: {
+                postInstall = (old.postInstall or "") + ''
+                  substituteInPlace "$out/share/asahi-audio/j314/graph.json" \
+                    --replace-fail '"sla_0": 5.0,' '"sla_0": 0.0,' \
+                    --replace-fail '"sla": 5.0,' '"sla": 0.250,'
+                  for f in \
+                    "$out/share/pipewire/pipewire.conf.d/99-asahi.conf" \
+                    "$out/share/pipewire/pipewire-pulse.conf.d/99-asahi.conf"; do
+                    substituteInPlace "$f" \
+                      --replace-fail 'default.clock.rate = 48000' $'default.clock.rate = 48000\n\tdefault.clock.max-quantum = 1024' \
+                      --replace-fail ${final.lib.escapeShellArg oldRtBlock} ${final.lib.escapeShellArg pwRtArgs}
+                  done
+                  substituteInPlace "$out/share/wireplumber/wireplumber.conf.d/99-asahi.conf" \
+                    --replace-fail ${final.lib.escapeShellArg oldRtBlock} ${final.lib.escapeShellArg wpRtArgs}
+                '';
+              });
+            })
+          ];
+          # Hard cap on user@1000 lets the three audio units raise soft limits while other user processes stay at 0.
+          systemd.services."user@1000" = {
+            overrideStrategy = "asDropin";
+            serviceConfig = {
+              LimitRTPRIO = "0:88";
+              LimitNICE = "+0:-15";
+            };
+          };
+          systemd.user.services.pipewire.serviceConfig = rtLimits;
+          systemd.user.services.wireplumber.serviceConfig = rtLimits;
+          systemd.user.services.pipewire-pulse.serviceConfig = rtLimits;
+        }
+      )
       # SDDM's Weston runs the 3024x1890 panel at scale 1, so the stock 24 px cursor is tiny.
       { services.displayManager.sddm.settings.Theme.CursorSize = 48; }
       {
