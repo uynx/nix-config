@@ -488,7 +488,7 @@ in
         "${self.lib.user.home}/.config/site-block/keystore.p12.b64";
 
       environment.etc = {
-        "brave/policies/managed/site-block.json".source = b.policy;
+        # "brave/policies/managed/site-block.json".source = b.policy;
         "chromium/policies/managed/site-block.json".source = b.policy;
         "firefox/policies/policies.json".text = builtins.toJSON {
           policies.WebsiteFilter.Block = map (d: "*://*.${d}/*") named;

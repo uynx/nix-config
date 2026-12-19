@@ -1,9 +1,9 @@
 {
   "claude-code": {
-    "version": "2.1.352",
+    "version": "2.1.353",
     "hash": {
-      "aarch64-linux": "sha256-yMtFwrDZnI/4yNXIK+4xZKNn2lAN50Y1r7ZWJ47fhYg=",
-      "x86_64-linux": "sha256-i8lKhG02U1HFicPiSbPBXeD0+nsX4yuQOtE32c/fovo="
+      "aarch64-linux": "sha256-wKNRA2/DJa8WWUbqYX+AF2Q4i/okrfIR93j8vO+1t1w=",
+      "x86_64-linux": "sha256-bIu/QfaTYuhKtiv8JhzW0ZHejIwAT+TEqTd05MCN85k="
     }
   },
   "codex": {
@@ -14,10 +14,10 @@
     }
   },
   "grok": {
-    "version": "1.0.112",
+    "version": "1.0.116",
     "hash": {
-      "aarch64-linux": "sha256-nG309l8nmJKYJgtSvCBkBEcrK4eLgDzwlBFfusB7nSc=",
-      "x86_64-linux": "sha256-zq/RHjn5emCLf/RnvHgwpPIQKuXKJGVEXwMsEuIjMUU="
+      "aarch64-linux": "sha256-psotDZNXm08DUDfnkeDCB5kppMkFzmGm/gN86CY28Hw=",
+      "x86_64-linux": "sha256-lrfUNtdAXri02lrV/Z+XyQC41jF1aCqkHbEZpewcKcA="
     }
   }
 }
