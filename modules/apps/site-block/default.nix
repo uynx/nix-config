@@ -473,8 +473,8 @@ in
       imports = [ (dns b.names) ];
 
       # /etc/hosts holds while the VPN's resolver replaces dnscrypt.
-      networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
-      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
+      # networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
+      # networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
 
       assertions = [
         {
