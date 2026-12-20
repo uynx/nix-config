@@ -103,14 +103,13 @@ class Runner(unittest.TestCase):
         home = tempfile.mkdtemp()
         bin = os.path.join(home, "bin")
         os.mkdir(bin)
-        header = struct.pack("<4s5I", b"dns.", 24, 0xFFFFFFFF, 3, RATE, 1)
         with open(os.path.join(home, "stream"), "wb") as f:
-            f.write(header + audio)
+            f.write(audio)
         stubs = {
-            "pw-record": f'cat "{home}/stream"',
+            "pw-record": f'echo "$*" > "{home}/pw_args"; cat "{home}/stream"',
             "pw-cli": "true",
             "notify-send": f'echo "$2" >> "{home}/notes"',
-            "curl": "cat >/dev/null; echo 'word'",
+            "curl": f'cat >> "{home}/sent"; echo "word"',
             "wtype": f'echo "$*" >> "{home}/wtyped"',
             "ydotool": f'for a; do :; done; printf "[%s]" "$a" >> "{home}/typed"',
             "wl-copy": f'cat > "{home}/clip"',
@@ -129,9 +128,18 @@ class Runner(unittest.TestCase):
         finally:
             os.environ["PATH"], dictate_stream.PIDFILE, dictate_stream.DEBUG = old
         read = lambda n: open(os.path.join(home, n)).read() if os.path.exists(os.path.join(home, n)) else ""
+        self.assertIn("--raw", read("pw_args").split(), "without --raw pw-record writes big-endian .au PCM")
         self.assertEqual(read("wtyped"), "", "wtype maps letters onto Tab and Backspace keycodes")
         self.committed = read("committed")
+        self.sent = open(os.path.join(home, "sent"), "rb").read() if os.path.exists(os.path.join(home, "sent")) else b""
         return read("typed"), read("clip"), read("notes")
+
+    def test_startup_pop_in_the_first_100ms_is_dropped_before_transcription(self):
+        self.run_main(quiet(0.02) + tone(0.08, amp=32000) + quiet(0.1) + tone(1) + quiet(1))
+        pcm = self.sent[44:]
+        samples = struct.unpack(f"<{len(pcm) // 2}h", pcm)
+        self.assertTrue(samples)
+        self.assertLessEqual(max(abs(s) for s in samples), 4000)
 
     def test_every_phrase_in_the_stream_is_typed_in_order(self):
         typed, clip, _ = self.run_main(quiet(1) + tone(1) + quiet(1) + tone(1) + quiet(1))

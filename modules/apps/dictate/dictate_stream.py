@@ -105,24 +105,28 @@ def typist(phrases, said):
 def main():
     nodes = subprocess.run(["pw-cli", "ls", "Node"], capture_output=True, text=True).stdout
     mic = ["--target", "effect_output.j314-mic"] if 'node.name = "effect_output.j314-mic"' in nodes else []
-    rec = subprocess.Popen(["pw-record", *mic, f"--rate={RATE}", "--channels=1", "--format=s16", "-"],
+    rec = subprocess.Popen(["pw-record", "--raw", *mic, f"--rate={RATE}", "--channels=1", "--format=s16", "-"],
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
     with open(PIDFILE, "w") as f:
         f.write(str(os.getpid()))
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: rec.terminate())
-    header = rec.stdout.read(24)
-    if len(header) == 24:
-        rec.stdout.read(max(0, int.from_bytes(header[4:8], "little") - 24))
     notify(f"Listening. Press {os.environ.get('DICTATE_KEY', 'Super+D')} again to stop.")
     phrases, said = queue.Queue(), []
     thread = threading.Thread(target=typist, args=(phrases, said))
     thread.start()
     seg = Segmenter()
     raw = bytearray() if os.path.isdir(DEBUG) else None
+    # Drop the PipeWire capture startup pop, which settles within 100 ms.
+    skip = RATE * 2 // 10
     while chunk := os.read(rec.stdout.fileno(), 3200):
         if raw is not None:
             raw += chunk
+        if skip:
+            drop = min(skip, len(chunk))
+            chunk, skip = chunk[drop:], skip - drop
+            if not chunk:
+                continue
         for phrase in seg.feed(chunk):
             phrases.put(phrase)
     if last := seg.flush():
