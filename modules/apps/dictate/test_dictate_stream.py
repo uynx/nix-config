@@ -59,6 +59,12 @@ class Phrases(unittest.TestCase):
         self.assertEqual(feed_all(seg, tone(0.06) + quiet(1)), [])
         self.assertEqual(seg.flush(), None)
 
+    def test_a_brief_trailing_fragment_is_dropped(self):
+        seg = Segmenter()
+        self.assertEqual(feed_all(seg, tone(0.22) + quiet(1)), [])
+        self.assertEqual(seg.flush(), None)
+        self.assertEqual(len(feed_all(Segmenter(), tone(0.34) + quiet(1))), 1)
+
     def test_a_short_pause_inside_a_sentence_keeps_it_whole(self):
         out = feed_all(Segmenter(), tone(1) + quiet(0.3) + tone(1) + quiet(1))
         self.assertEqual(len(out), 1)
