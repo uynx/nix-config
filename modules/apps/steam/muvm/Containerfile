@@ -1,4 +1,4 @@
-FROM quay.io/fedora/fedora-minimal@sha256:8cb25c7847e95146e829768cf6d0d18d3e50daed06df34ce73cc0f1d3f1193ab
+FROM quay.io/fedora/fedora-minimal@sha256:e520eee225f3808edb1bbe1defb47e6172fd4dacc8f0328cb24409c166a0ea4d
 
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
     dnf install -y --setopt=keepcache=True --setopt=max_parallel_downloads=20 "dnf5-command(copr)" && \
