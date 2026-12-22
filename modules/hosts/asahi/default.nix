@@ -28,6 +28,10 @@
         networking.hostName = "asahi";
         networking.firewall.extraCommands = inputs.nixpkgs.lib.mkAfter ''
           iptables -A nixos-fw -p tcp -s 10.0.0.0/24 --dport 25565 -j nixos-fw-accept
+          # SimpleX Link a mobile (5226 is used by the assistant bridge tunnel).
+          iptables -A nixos-fw -p tcp -s 10.0.0.0/8 --dport 5227 -j nixos-fw-accept
+          iptables -A nixos-fw -p tcp -s 172.16.0.0/12 --dport 5227 -j nixos-fw-accept
+          iptables -A nixos-fw -p tcp -s 192.168.0.0/16 --dport 5227 -j nixos-fw-accept
         '';
       }
       # Drop j314 lookahead latency, remove uclamp=128/duplicate module-rt, and grant SCHED_FIFO without rtkit boot race.
