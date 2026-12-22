@@ -378,8 +378,7 @@ let
     '';
     # DNS and /etc/hosts get the porn list plus every proxy, piracy and streaming name; social stays browser-only.
     names = pkgs.runCommand "blocked-names" { } ''
-      # sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
-      cat ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
+      sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ piracy ++ streaming))} > $out
     '';
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
@@ -402,8 +401,8 @@ let
       jq '{
         privateDns: "dns.quad9.net",
         updateProfile: "App Updates",
+        clearRestrictions: [ "disallow_config_private_dns" ],
         userRestrictions: [
-          "disallow_config_private_dns",
           "no_safe_boot",
           "no_add_user",
           "no_factory_reset",
@@ -474,8 +473,8 @@ in
       imports = [ (dns b.names) ];
 
       # /etc/hosts holds while the VPN's resolver replaces dnscrypt.
-      # networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
-      # networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
+      networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
+      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ piracy ++ streaming);
 
       assertions = [
         {
@@ -489,7 +488,7 @@ in
         "${self.lib.user.home}/.config/site-block/keystore.p12.b64";
 
       environment.etc = {
-        # "brave/policies/managed/site-block.json".source = b.policy;
+        "brave/policies/managed/site-block.json".source = b.policy;
         "chromium/policies/managed/site-block.json".source = b.policy;
         "firefox/policies/policies.json".text = builtins.toJSON {
           policies.WebsiteFilter.Block = map (d: "*://*.${d}/*") named;

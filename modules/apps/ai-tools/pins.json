@@ -1,9 +1,9 @@
 {
   "claude-code": {
-    "version": "2.1.353",
+    "version": "2.1.355",
     "hash": {
-      "aarch64-linux": "sha256-wKNRA2/DJa8WWUbqYX+AF2Q4i/okrfIR93j8vO+1t1w=",
-      "x86_64-linux": "sha256-bIu/QfaTYuhKtiv8JhzW0ZHejIwAT+TEqTd05MCN85k="
+      "aarch64-linux": "sha256-kSLngr4a/iR3/GhtOO+CFnCpLVqa4beiSDW/kktNmUc=",
+      "x86_64-linux": "sha256-dMVTjd29usxwH1WtqbSfWyh5CSlnj87+fi4MAzHkjrI="
     }
   },
   "codex": {
