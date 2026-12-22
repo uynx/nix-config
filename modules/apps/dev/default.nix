@@ -24,6 +24,10 @@
 
       nixfmt
       statix
+      shellcheck
+      ruff
+      py-spy
+      tcl
     ];
 
     xdg.dataFile = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {

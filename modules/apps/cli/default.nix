@@ -29,8 +29,14 @@ in
           nh
           nvd
           dash
+          poppler-utils
+          sqlite
+          html2text
         ]
-        ++ lib.optional stdenv.hostPlatform.isLinux fetch;
+        ++ lib.optionals stdenv.hostPlatform.isLinux [
+          fetch
+          inotify-tools
+        ];
 
       home.sessionVariables.NH_FLAKE = "${config.home.homeDirectory}/nix-config";
 
