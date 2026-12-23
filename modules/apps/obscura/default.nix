@@ -60,7 +60,7 @@
         }
       '';
 
-      # Obscura's "Default" DNS replaces dnscrypt while the tunnel is up, and no CLI command changes it.
+      # "Default" offers Obscura's resolver beside dnscrypt, and no CLI command changes it.
       system-dns = pkgs.writeShellScript "obscura-system-dns" ''
         umask 077
         f=$STATE_DIRECTORY/config.json
