@@ -80,7 +80,14 @@ Adding or removing a component is one line in `modules/hosts/<host>/default.nix`
 
 A few host lines are single modules instead of bundles, because a bundle around one name would only restate it: `virt` (`apps/virt/`), `campus-wifi` (`system/campus-wifi.nix`, the UMass eduroam profile), `tailscale` (`apps/tailscale/`, joins the tailnet with the sops auth key; in `standard`), `unattended` (on `agent`) and `cpuBatteryCap` (`hardware/cpu-battery-cap.nix`).
 
-On aarch64, apps with no stable ARM build run their official x86_64 release under FEX. They get registered in `x86Apps` (`apps/x86-emu/`), which emits a launcher into the Steam runner's FEX container with a per-app home under `~/.local/share/x86-apps/`, so this needs the `fex` runner on that host. `asahi` has no runner until Steam returns with Aurora.
+On aarch64, apps with no stable ARM build run their official x86_64 release under FEX. They get registered in `x86Apps` (`apps/x86-emu/`), which emits a launcher into the Steam runner's FEX container with a per-app home under `~/.local/share/x86-apps/`, so this needs the `fex` runner on that host.
+
+`asahi` runs on Asahi's kernel or Aurora Silicon's, chosen by `modules/hosts/asahi/platform`. `aurora on` and `aurora off` flip that file, rebuild and reboot; Steam comes with Aurora. If Aurora's boot file does not start:
+
+1. Hold the power button until the startup options appear and pick macOS.
+2. In Terminal: `diskutil list internal`, find the 500 MB `EFI` partition named `EFI - NIXOS`, then `sudo diskutil mount <that identifier, such as disk0s4>`.
+3. `cp "/Volumes/EFI - NIXOS/m1n1/boot.bin.asahi" "/Volumes/EFI - NIXOS/m1n1/boot.bin"`, then `diskutil unmount "/Volumes/EFI - NIXOS"`.
+4. Restart into NixOS, pick the entry before the newest in the boot menu, and run `aurora off`.
 
 Docker on `asahi` starts on demand and needs `sudo`. A build assertion in `system/user.nix` refuses any user in the `docker` or `libvirtd` group.
 

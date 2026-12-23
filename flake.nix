@@ -9,6 +9,11 @@
       url = "github:nix-community/nixos-apple-silicon/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Keeps its own nixpkgs, so its kernel and Mesa come from its cache.
+    nixos-aurora = {
+      url = "github:aurora-silicon/nixos-aurora/eaf8a73f47e163d3ceaa763affbb2609e3eb2148";
+      inputs.nuschtos-search.follows = "";
+    };
     home-manager = {
       url = "https://flakehub.com/f/nix-community/home-manager/0.1.*";
       inputs.nixpkgs.follows = "nixpkgs";

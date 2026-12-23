@@ -21,6 +21,14 @@
       )
       android
 
+      # `aurora on` and `aurora off` flip ./platform, then rebuild and reboot.
+      (
+        if builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ./platform) == "aurora" then
+          hardwareAurora
+        else
+          { }
+      )
+
       ./_hardware-configuration.nix
       inputs.nixos-apple-silicon.nixosModules.apple-silicon-support
 
@@ -108,6 +116,12 @@
       {
         boot.binfmt.emulatedSystems = [ "x86_64-linux" ];
 
+        # Needed before the switch to Aurora, or its kernel compiles here.
+        nix.settings = {
+          substituters = [ "https://pkgs.aurorasilicon.org/nixos-aurora/cache" ];
+          trusted-public-keys = [ "aurora-nixos-1:ZxmPNEWsrzgXai+W+dlTE8cachb1xaatfXKK8X8go14=" ];
+        };
+
         virtualisation.docker = {
           enable = true;
           enableOnBoot = false;
@@ -121,6 +135,44 @@
         home-manager.users.${self.lib.user.name}.home.sessionVariables.GSK_RENDERER = "gl";
       }
       { home-manager.users.${self.lib.user.name}.imports = [ self.homeModules.braveVpnTz ]; }
+      {
+        home-manager.users.${self.lib.user.name}.programs.fish.functions.aurora.body = ''
+          set -l file ~/nix-config/modules/hosts/asahi/platform
+          set -l now (string trim < $file)
+          set -l want
+          switch "$argv[1]"
+              case on
+                  set want aurora
+              case off
+                  set want asahi
+              case '*'
+                  echo "aurora on   rebuild with Aurora's kernel and boot file, then reboot"
+                  echo "aurora off  go back to Asahi, then reboot"
+                  echo "This Mac is set to $now."
+                  return
+          end
+          if test $now = $want
+              echo "Already set to $want."
+              return
+          end
+          if test $want = aurora
+              sudo cp /boot/m1n1/boot.bin /boot/m1n1/boot.bin.asahi
+              and sudo cmp /boot/m1n1/boot.bin /boot/m1n1/boot.bin.asahi
+              and sync
+              or begin
+                  echo "Could not back up the boot file. Nothing was changed."
+                  return 1
+              end
+          end
+          echo $want > $file
+          reb restart
+          or begin
+              echo $now > $file
+              echo "The build failed, so this Mac stays on $now."
+              return 1
+          end
+        '';
+      }
       {
         home-manager.users.${self.lib.user.name} = {
           # Same as niri: this keyboard has no Print key.

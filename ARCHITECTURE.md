@@ -41,7 +41,7 @@ graph TD
 | `bundles` | `ai.nix`, `android.nix`, `cloud.nix`, `comms.nix`, `desktop-kde.nix`, `desktop-macos.nix`, `desktop-niri.nix`, `gaming.nix` and 12 more |
 | `darwin` | `core.nix`, `defaults.nix`, `fonts.nix`, `homebrew.nix`, `nix-settings.nix`, `security.nix`, `user.nix` |
 | `flake` | `flake.nix` |
-| `hardware` | `arm.nix`, `asahi.nix`, `cpu-battery-cap.nix`, `cpu-battery-cap.sh`, `x86.nix` |
+| `hardware` | `arm.nix`, `asahi.nix`, `aurora.nix`, `cpu-battery-cap.nix`, `cpu-battery-cap.sh`, `x86.nix` |
 | `hosts` | `_disko.nix`, `_hardware-configuration.nix`, `default.nix`, `recover-ethernet.sh`, `status-leds.py` |
 | `lib` | `bundle.nix`, `flexoki.nix`, `fonts.nix`, `nix.nix`, `pm.nix`, `updater.nix`, `user.nix` |
 | `parts` | `parts.nix` |
