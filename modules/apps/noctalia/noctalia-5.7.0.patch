@@ -1,33 +1,33 @@
 diff --git a/src/app/application_ui.cpp b/src/app/application_ui.cpp
-index c13be23..dc78ebf 100644
+index ee67074..456c351 100644
 --- a/src/app/application_ui.cpp
 +++ b/src/app/application_ui.cpp
-@@ -628,6 +628,7 @@ void Application::initPanelManagerAndPanels() {
+@@ -675,6 +675,7 @@ void Application::initPanelManagerAndPanels() {
+       .clipboard = &m_clipboardService,
        .accounts = m_accountsService.get(),
        .thumbnails = &m_thumbnailService,
-       .asyncTextures = &m_asyncTextureCache,
 +      .keyboardBacklight = m_keyboardBacklightService.get(),
    });
    ControlCenterPanel* controlCenterPanelPtr = controlCenterPanel.get();
    m_panelManager.registerPanel("control-center", std::move(controlCenterPanel));
 diff --git a/src/shell/control_center/control_center_panel.cpp b/src/shell/control_center/control_center_panel.cpp
-index b5634ee..0dd0a8e 100644
+index 815a9a5..c23a3d5 100644
 --- a/src/shell/control_center/control_center_panel.cpp
 +++ b/src/shell/control_center/control_center_panel.cpp
-@@ -67,7 +67,7 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
+@@ -69,7 +69,7 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
    m_tabs[tabIndex(TabId::Network)] =
        std::make_unique<NetworkTab>(services.network, services.networkSecrets, services.externalIp, services.modem);
    m_tabs[tabIndex(TabId::Bluetooth)] = std::make_unique<BluetoothTab>(services.bluetooth, services.bluetoothAgent);
 -  m_tabs[tabIndex(TabId::Monitor)] = std::make_unique<MonitorTab>(services.brightness, services.config);
 +  m_tabs[tabIndex(TabId::Monitor)] = std::make_unique<MonitorTab>(services.brightness, services.config, services.keyboardBacklight);
    m_tabs[tabIndex(TabId::System)] = std::make_unique<SystemTab>(services.sysmon);
-   m_tabs[tabIndex(TabId::ScreenTime)] = std::make_unique<ScreenTimeTab>(services.screenTime);
+   m_tabs[tabIndex(TabId::ScreenTime)] = std::make_unique<ScreenTimeTab>(services.screenTime, services.config);
    m_tabs[tabIndex(TabId::Power)] = std::make_unique<PowerTab>(services.upower, services.powerProfiles);
 diff --git a/src/shell/control_center/control_center_services.h b/src/shell/control_center/control_center_services.h
-index b86744f..86abc4e 100644
+index 4797de8..4cfa056 100644
 --- a/src/shell/control_center/control_center_services.h
 +++ b/src/shell/control_center/control_center_services.h
-@@ -19,6 +19,7 @@ class HttpClient;
+@@ -18,6 +18,7 @@ class HttpClient;
  class IdleInhibitor;
  class INetworkService;
  class IpcService;
@@ -35,19 +35,19 @@ index b86744f..86abc4e 100644
  class ModemManagerService;
  class MprisService;
  class NetworkSecretAgent;
-@@ -75,6 +76,7 @@ struct ControlCenterServices {
+@@ -73,6 +74,7 @@ struct ControlCenterServices {
+   ClipboardService* clipboard = nullptr;
    AccountsService* accounts = nullptr;
    ThumbnailService* thumbnails = nullptr;
-   AsyncTextureCache* asyncTextures = nullptr;
 +  KeyboardBacklightService* keyboardBacklight = nullptr;
  
-   [[nodiscard]] ShortcutServices shortcutServices() const {
+   ShortcutServices shortcutServices() const {
      return {
 diff --git a/src/shell/control_center/tabs/media_tab.cpp b/src/shell/control_center/tabs/media_tab.cpp
-index 7709a78..3a18f9f 100644
+index 0b66900..aea65ec 100644
 --- a/src/shell/control_center/tabs/media_tab.cpp
 +++ b/src/shell/control_center/tabs/media_tab.cpp
-@@ -461,7 +461,7 @@ std::unique_ptr<Flex> MediaTab::create() {
+@@ -484,7 +484,7 @@ std::unique_ptr<Flex> MediaTab::create() {
    auto visualizerSpectrum = std::make_unique<AudioVisualizer>();
    visualizerSpectrum->setGradient(colorForRole(ColorRole::Secondary), colorForRole(ColorRole::Tertiary));
    visualizerSpectrum->setOrientation(AudioSpectrumOrientation::Vertical);
@@ -57,19 +57,58 @@ index 7709a78..3a18f9f 100644
    visualizerSpectrum->setValues(std::vector<float>(kVisualizerBandCount, 0.0F));
    visualizerSpectrum->tick(0.0F);
 diff --git a/src/shell/control_center/tabs/monitor_tab.cpp b/src/shell/control_center/tabs/monitor_tab.cpp
-index cb0c4b1..201d576 100644
+index a634dbb..5d5576c 100644
 --- a/src/shell/control_center/tabs/monitor_tab.cpp
 +++ b/src/shell/control_center/tabs/monitor_tab.cpp
-@@ -5,6 +5,7 @@
+@@ -5,12 +5,18 @@
  #include "render/core/renderer.h"
  #include "shell/panel/panel_button_style.h"
  #include "system/brightness_service.h"
 +#include "system/keyboard_backlight_service.h"
++#include "system/process.h"
  #include "ui/builders.h"
  #include "ui/controls/scroll_view.h"
  #include "ui/palette.h"
-@@ -66,8 +67,8 @@ namespace {
  
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
++#include <iterator>
+ #include <memory>
+ #include <string>
+ 
+@@ -64,10 +70,36 @@ namespace {
+     return std::to_string(static_cast<int>(std::round(brightness * 100.0F))) + "%";
+   }
+ 
++  // aurora-display-light re-reads this file, and the keyboard light service follows it too.
++  std::filesystem::path autoBrightnessFile() {
++    if (const char* config = std::getenv("XDG_CONFIG_HOME"); config != nullptr && *config != '\0') {
++      return std::filesystem::path(config) / "aurora-display-lightrc";
++    }
++    const char* home = std::getenv("HOME");
++    return std::filesystem::path(home != nullptr ? home : "") / ".config" / "aurora-display-lightrc";
++  }
++
++  std::string readAutoBrightness() {
++    std::ifstream in(autoBrightnessFile());
++    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
++  }
++
++  void setAutoBrightness(bool on) {
++    const std::string from = on ? "Enabled=false" : "Enabled=true";
++    const std::string to = on ? "Enabled=true" : "Enabled=false";
++    std::string text = readAutoBrightness();
++    if (const auto at = text.find(from); at != std::string::npos) {
++      text.replace(at, from.size(), to);
++    } else if (!text.contains(to)) {
++      text.insert(0, "[General]\n" + to + "\n");
++    }
++    std::ofstream(autoBrightnessFile()) << text;
++  }
++
  } // namespace
  
 -MonitorTab::MonitorTab(BrightnessService* brightness, ConfigService* config)
@@ -79,27 +118,31 @@ index cb0c4b1..201d576 100644
  
  std::unique_ptr<Flex> MonitorTab::create() {
    const float scale = contentScale();
-@@ -158,6 +159,9 @@ void MonitorTab::onClose() {
+@@ -158,6 +190,10 @@ void MonitorTab::onClose() {
    m_cardsScroll = nullptr;
    m_cardsLayout = nullptr;
    m_rescanButton = nullptr;
++  m_autoCard = nullptr;
 +  m_kbdCard = nullptr;
 +  m_kbdSlider = nullptr;
 +  m_kbdValue = nullptr;
    m_cards.clear();
    m_lastDisplayListKey.clear();
  }
-@@ -200,6 +204,9 @@ void MonitorTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
+@@ -197,6 +233,12 @@ void MonitorTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
        card.detailsLabel->setMaxWidth(cardInnerWidth);
      }
    }
++  if (m_autoCard != nullptr) {
++    m_autoCard->setMinWidth(cardWidth);
++  }
 +  if (m_kbdCard != nullptr) {
 +    m_kbdCard->setMinWidth(cardWidth);
 +  }
  
    m_rootLayout->layout(renderer);
  }
-@@ -209,6 +216,19 @@ void MonitorTab::doUpdate(Renderer& renderer) {
+@@ -206,6 +248,19 @@ void MonitorTab::doUpdate(Renderer& renderer) {
  
    syncHeaderActions();
  
@@ -119,10 +162,14 @@ index cb0c4b1..201d576 100644
    if (m_brightness == nullptr) {
      return;
    }
-@@ -288,6 +308,12 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
+@@ -285,6 +340,16 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
      }
    }
    m_cards.clear();
++  if (m_autoCard != nullptr) {
++    m_cardsLayout->removeChild(m_autoCard);
++    m_autoCard = nullptr;
++  }
 +  if (m_kbdCard != nullptr) {
 +    m_cardsLayout->removeChild(m_kbdCard);
 +    m_kbdCard = nullptr;
@@ -132,11 +179,51 @@ index cb0c4b1..201d576 100644
  
    // Show/hide empty state
    const bool empty = displays.empty();
-@@ -431,6 +457,82 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
+@@ -301,6 +366,8 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
+ 
+   const float scale = contentScale();
+ 
++  addAutoCard();
++
+   for (const auto& display : displays) {
+     // Card container
+     auto card = ui::column({
+@@ -428,6 +495,113 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
          }
      );
    }
 +  addKeyboardCard();
++}
++
++void MonitorTab::addAutoCard() {
++  if (!process::commandExists("aurora-display-light")) {
++    return;
++  }
++  const float scale = contentScale();
++  auto card = ui::row(
++      {.out = &m_autoCard,
++       .align = FlexAlign::Center,
++       .gap = Style::spaceSm * scale,
++       .configure = [scale, opacity = panelCardOpacity()](Flex& section) {
++         applySectionCardStyle(section, scale, opacity);
++         section.setDirection(FlexDirection::Horizontal);
++         section.setAlign(FlexAlign::Center);
++       }},
++      ui::label({
++          .text = "Adjust screen and keyboard to the room",
++          .fontSize = Style::fontSizeBody * scale,
++          .fontWeight = FontWeight::Bold,
++          .color = colorSpecFromRole(ColorRole::OnSurface),
++          .flexGrow = 1.0F,
++      }),
++      ui::toggle({
++          .checkedImmediate = !readAutoBrightness().contains("Enabled=false"),
++          .toggleSize = ToggleSize::Medium,
++          .scale = scale,
++          .onChange = [](bool checked) { setAutoBrightness(checked); },
++      })
++  );
++  m_cardsLayout->addChild(std::move(card));
 +}
 +
 +void MonitorTab::addKeyboardCard() {
@@ -216,7 +303,7 @@ index cb0c4b1..201d576 100644
  
  void MonitorTab::queueBrightness(const std::string& displayId, float value) {
 diff --git a/src/shell/control_center/tabs/monitor_tab.h b/src/shell/control_center/tabs/monitor_tab.h
-index c9f76e8..4812466 100644
+index 0dc915f..13e45c2 100644
 --- a/src/shell/control_center/tabs/monitor_tab.h
 +++ b/src/shell/control_center/tabs/monitor_tab.h
 @@ -12,6 +12,7 @@ class Button;
@@ -236,15 +323,17 @@ index c9f76e8..4812466 100644
  
    std::unique_ptr<Flex> create() override;
    std::unique_ptr<Flex> createHeaderActions() override;
-@@ -34,9 +35,14 @@ private:
+@@ -34,9 +35,16 @@ private:
    void rebuildCards(Renderer& renderer);
    void queueBrightness(const std::string& displayId, float value);
    void flushPendingBrightness(bool force = false);
 +  void addKeyboardCard();
++  void addAutoCard();
  
    BrightnessService* m_brightness = nullptr;
    ConfigService* m_configService = nullptr;
 +  KeyboardBacklightService* m_keyboardBacklight = nullptr;
++  Flex* m_autoCard = nullptr;
 +  Flex* m_kbdCard = nullptr;
 +  Slider* m_kbdSlider = nullptr;
 +  Label* m_kbdValue = nullptr;
@@ -252,10 +341,10 @@ index c9f76e8..4812466 100644
    struct DisplayCard {
      std::string displayId;
 diff --git a/src/shell/lockscreen/lock_surface.cpp b/src/shell/lockscreen/lock_surface.cpp
-index 20d3098..4896062 100644
+index bab3d2f..54aa38a 100644
 --- a/src/shell/lockscreen/lock_surface.cpp
 +++ b/src/shell/lockscreen/lock_surface.cpp
-@@ -43,6 +43,34 @@
+@@ -44,6 +44,34 @@
  
  namespace {
  
@@ -290,7 +379,7 @@ index 20d3098..4896062 100644
    constexpr Logger kLog("lockscreen");
  
    const ext_session_lock_surface_v1_listener kLockSurfaceListener = {
-@@ -544,6 +572,132 @@ LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) :
+@@ -531,6 +559,132 @@ LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) :
        })
    );
  
@@ -423,7 +512,7 @@ index 20d3098..4896062 100644
    m_loginPanel->addChild(
        ui::flex(
            FlexDirection::Horizontal,
-@@ -579,6 +733,65 @@ LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) :
+@@ -662,6 +816,65 @@ LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) :
    requestUpdate();
  }
  
@@ -487,9 +576,9 @@ index 20d3098..4896062 100644
 +}
 +
  LockSurface::~LockSurface() {
-   invalidateSleepFrame();
-   m_aliveGuard.reset();
-@@ -1235,6 +1448,7 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
+   if (m_widgetsHost != nullptr) {
+     m_widgetsHost->detachSurface(*this);
+@@ -1343,6 +1556,7 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
      if (m_authPanel != nullptr) {
        m_authPanel->setVisible(false);
      }
@@ -497,7 +586,7 @@ index 20d3098..4896062 100644
      layoutTransitionCover();
      syncTransitionCover();
      return;
-@@ -1530,6 +1744,11 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
+@@ -1661,6 +1875,11 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
      m_passwordRevealButton->setSize(controlHeight, controlHeight);
      m_passwordRevealButton->setGlyphSize(sessionGlyphSize);
    }
@@ -509,7 +598,7 @@ index 20d3098..4896062 100644
  
    m_loginPanel->arrange(renderer, LayoutRect{panelX, panelY, panelWidth, panelHeight});
  
-@@ -1572,6 +1791,48 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
+@@ -1703,6 +1922,48 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
        m_authPanel->arrange(renderer, LayoutRect{authX, authY, authW, authH});
      }
    }
@@ -559,10 +648,10 @@ index 20d3098..4896062 100644
    syncTransitionCover();
  }
 diff --git a/src/shell/lockscreen/lock_surface.h b/src/shell/lockscreen/lock_surface.h
-index 5824692..80411f0 100644
+index 0751ee5..cf8b29f 100644
 --- a/src/shell/lockscreen/lock_surface.h
 +++ b/src/shell/lockscreen/lock_surface.h
-@@ -14,6 +14,7 @@
+@@ -15,6 +15,7 @@
  #include "wayland/surface.h"
  
  #include <array>
@@ -570,7 +659,7 @@ index 5824692..80411f0 100644
  #include <cstdint>
  #include <functional>
  #include <memory>
-@@ -190,6 +191,17 @@ private:
+@@ -193,6 +194,17 @@ private:
    Button* m_passwordRevealButton = nullptr;
    Button* m_loginButton = nullptr;
    Button* m_layoutChip = nullptr;
@@ -588,7 +677,7 @@ index 5824692..80411f0 100644
    Flex* m_sessionRow = nullptr;
    std::vector<Button*> m_sessionButtons;
    SharedTextureCache* m_textureCache = nullptr;
-@@ -223,6 +235,10 @@ private:
+@@ -226,6 +238,10 @@ private:
    Color m_wallpaperFillColor = rgba(0.0F, 0.0F, 0.0F, 0.0F);
    bool m_wallpaperDirty = false;
    InputDispatcher m_inputDispatcher;
@@ -599,8 +688,33 @@ index 5824692..80411f0 100644
    std::function<void()> m_onLogin;
    std::function<void()> m_onCycleLayout;
    std::function<void(const std::string&)> m_onPasswordChanged;
+diff --git a/src/system/cpu_temp_sensor.cpp b/src/system/cpu_temp_sensor.cpp
+index 1b3f5e2..b4ef128 100644
+--- a/src/system/cpu_temp_sensor.cpp
++++ b/src/system/cpu_temp_sensor.cpp
+@@ -107,6 +107,9 @@ namespace noctalia::system::cpu_temp {
+       if (name == "ibmpowernv") {
+         return 3;
+       }
++      if (name == "macsmc_hwmon") {
++        return 4;
++      }
+       return -1;
+     }
+ 
+@@ -203,6 +206,10 @@ namespace noctalia::system::cpu_temp {
+         std::ranges::sort(inputPaths);
+ 
+         for (const auto& inputPath : inputPaths) {
++          // Apple's SMC also lists the battery, storage and Wi-Fi here.
++          if (hwmonName == "macsmc_hwmon" && !labelStartsWith(labelForInputPath(inputPath), "SoC Die")) {
++            continue;
++          }
+           const auto tempC = readInputCelsius(inputPath);
+           if (!tempC.has_value()) {
+             continue;
 diff --git a/src/system/keyboard_backlight_service.h b/src/system/keyboard_backlight_service.h
-index 0d10b93..3198d34 100644
+index de2ef79..6dea950 100644
 --- a/src/system/keyboard_backlight_service.h
 +++ b/src/system/keyboard_backlight_service.h
 @@ -27,6 +27,7 @@ public:
@@ -616,6 +730,38 @@ index 0d10b93..3198d34 100644
    void publishBrightness(const Device& device);
    [[nodiscard]] bool setBrightness(Device& device, int value);
 -  [[nodiscard]] bool setPercent(int percent);
-   [[nodiscard]] bool adjustBrightness(int delta);
+   [[nodiscard]] bool adjustBrightness(int stepPercent);
    [[nodiscard]] bool toggleBrightness();
  
+diff --git a/tests/cpu_temp_sensor_test.cpp b/tests/cpu_temp_sensor_test.cpp
+index 43d8e16..817087d 100644
+--- a/tests/cpu_temp_sensor_test.cpp
++++ b/tests/cpu_temp_sensor_test.cpp
+@@ -95,6 +95,19 @@ namespace {
+     TEST_CHECK(result.reading->source.contains("Package id 0"));
+   }
+ 
++  void checkAppleSocDieWins() {
++    const auto root = makeTempDir();
++    addHwmon(
++        root / "hwmon", "hwmon3", "macsmc_hwmon", {{1, "NAND Flash Temperature", 40000}, {9, "SoC Die Temperature", 81000}}
++    );
++
++    const auto result = readFixture(root);
++    std::error_code ec;
++    std::filesystem::remove_all(root, ec);
++    TEST_CHECK(result.reading.has_value());
++    TEST_NEAR(result.reading->tempC, 81.0, 0.001);
++  }
++
+   void checkManualPathWins() {
+     const auto root = makeTempDir();
+     addHwmon(root / "hwmon", "hwmon2", "k10temp", {{1, "Tctl", 58000}});
+@@ -150,6 +163,7 @@ int main() {
+   checkAmdPrefersTctl();
+   checkMotherboardCpuLabelIsIgnored();
+   checkIntelPackageWins();
++  checkAppleSocDieWins();
+   checkManualPathWins();
+   checkManualInvalidDoesNotFallback();
+   checkZeroAutoCandidateIsSkipped();

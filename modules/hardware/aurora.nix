@@ -14,6 +14,7 @@
         modules = [ { boot.m1n1ExtraOptions = "chosen.aurora,show-notch=0"; } ];
       };
       speakers = minimal.pkgs;
+      autoBrightness = "${config.users.users.${self.lib.user.name}.home}/.config/aurora-display-lightrc";
       off = lib.genAttrs' [ "" "-provision" "-seat" "-selfcheck" "-sleep" "-switchtest" ] (
         n: lib.nameValuePair "speakerguardd-v2${n}" { enable = false; }
       );
@@ -54,7 +55,13 @@
 
       systemd = {
         packages = [ speakers.speakersafetyd-nixpkgs ];
-        paths.speakerguardd-v2-seat.enable = false;
+        paths = {
+          speakerguardd-v2-seat.enable = false;
+          aurora-kbd-light-follow = {
+            wantedBy = [ "multi-user.target" ];
+            pathConfig.PathChanged = autoBrightness;
+          };
+        };
         user.services = {
           speakerguardd-v2-graph.enable = false;
           speakerguardd-v2-session.enable = false;
@@ -75,6 +82,19 @@
                 '')
                 "+${speakers.aurora-speaker-stack}/bin/aurora-speaker-stack interlock-apply"
               ];
+            };
+          };
+          # The keyboard light has no off setting of its own, so it follows the screen's.
+          aurora-kbd-light = {
+            overrideStrategy = "asDropin";
+            serviceConfig.ExecCondition = "+${pkgs.writeShellScript "auto-brightness-on" ''
+              ! ${lib.getExe pkgs.ripgrep} -q '^Enabled=false' ${autoBrightness}
+            ''}";
+          };
+          aurora-kbd-light-follow = {
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${pkgs.systemd}/bin/systemctl restart aurora-kbd-light.service";
             };
           };
           # Aurora waits for the GPU itself, and its display node has another path.
