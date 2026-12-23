@@ -15,7 +15,13 @@
 
       boot = {
         loader.systemd-boot.extraFiles."m1n1/boot.bin" =
-          "${aurora.nixosConfigurations.aurora-minimal.config.system.build.auroraStage2}/boot.bin";
+          let
+            # At the full panel height the greeter's login box never draws.
+            minimal = aurora.nixosConfigurations.aurora-minimal.extendModules {
+              modules = [ { boot.m1n1ExtraOptions = "chosen.aurora,show-notch=0"; } ];
+            };
+          in
+          "${minimal.config.system.build.auroraStage2}/boot.bin";
 
         # Without keystore_only this driver rewrites Secure Enclave records macOS also uses.
         extraModprobeConfig = "options apple_sep keystore_only=1 xart_guard=2";
