@@ -346,7 +346,7 @@ let
     "fubo.tv"
   ];
 
-  named = social ++ proxies ++ piracy ++  streaming;
+  named = social ++ proxies ++ streaming;
 
   banned = [
     "tor-browser"
@@ -376,9 +376,9 @@ let
           }
         } > $out
     '';
-    # DNS and /etc/hosts get the porn list plus every proxy, piracy and streaming name; social stays browser-only.
+    # DNS and /etc/hosts get the porn list plus every proxy and streaming name; social stays browser-only.
     names = pkgs.runCommand "blocked-names" { } ''
-      sort -u ${porn} ${pkgs.writeText "proxy-piracy-names" (pkgs.lib.concatLines (proxies ++ streaming))} > $out # piracy ++ 
+      sort -u ${porn} ${pkgs.writeText "proxy-streaming-names" (pkgs.lib.concatLines (proxies ++ streaming))} > $out
     '';
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
@@ -395,7 +395,7 @@ let
           ];
         })
       } > $out
-      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com" or . == "youtube.com" or . == "thepiratebay.org" or . == "hianime.to" or . == "browser.lol" or . == "netflix.com")] | length == 7) and all(. != "wikipedia.org")' $out
+      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com" or . == "youtube.com" or . == "browser.lol" or . == "netflix.com")] | length == 5) and all(. != "wikipedia.org")' $out
     '';
     phonePolicy = pkgs.runCommand "site-block-phone.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq '{
@@ -474,7 +474,7 @@ in
 
       # /etc/hosts holds while the VPN's resolver replaces dnscrypt.
       networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
-      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ streaming); # piracy
+      networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ streaming);
 
       assertions = [
         {
