@@ -54,6 +54,8 @@
       };
     in
     {
+      networking.firewall.allowedTCPPorts = [ 25565 ];
+
       home-manager.users.${self.lib.user.name}.systemd.user = {
         sockets.minecraft-server.Socket = {
           ListenFIFO = "%t/minecraft-server.stdin";
