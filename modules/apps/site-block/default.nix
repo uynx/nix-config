@@ -383,7 +383,7 @@ let
     policy = pkgs.runCommand "site-block-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq --rawfile top ${pornTop} '.URLBlocklist += ($top | split("\n") | map(select(. != "")))' ${
         pkgs.writeText "policy.json" (builtins.toJSON {
-          URLBlocklist = named ++ settingsPages;
+          URLBlocklist = settingsPages;
           IncognitoModeAvailability = 1;
           TorDisabled = true;
           DnsOverHttpsMode = "off";
@@ -395,7 +395,7 @@ let
           ];
         })
       } > $out
-      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com" or . == "youtube.com" or . == "browser.lol" or . == "netflix.com")] | length == 5) and all(. != "wikipedia.org")' $out
+      jq -e '.URLBlocklist | length <= 1000 and ([.[] | select(. == "pornhub.com" or . == "xvideos.com")] | length == 2) and all(. != "wikipedia.org")' $out
     '';
     phonePolicy = pkgs.runCommand "site-block-phone.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
       jq '{
