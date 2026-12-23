@@ -43,9 +43,11 @@
   wrapGAppsHook3,
   makeShellWrapper,
   libGL,
+  libva,
   libpulseaudio,
   coreutils,
   libxcb,
+  auroraVideo ? false,
 }:
 
 let
@@ -103,7 +105,8 @@ let
     wayland
     libpulseaudio
     libxcb
-  ];
+  ]
+  ++ lib.optional auroraVideo libva;
 
   rpath = lib.makeLibraryPath deps + ":" + lib.makeSearchPathOutput "lib" "lib64" deps;
   binpath = lib.makeBinPath deps;
@@ -184,6 +187,14 @@ stdenv.mkDerivation {
       }
       --set CHROME_WRAPPER brave-origin
       --add-flags "--ozone-platform-hint=auto --enable-wayland-ime --wayland-text-input-version=3"
+  ''
+  + lib.optionalString auroraVideo ''
+    # Under OpenGL the video chip's colors come out wrong, and Brave's own Vulkan loader never looks in /run.
+    --set-default VK_DRIVER_FILES /run/opengl-driver/share/vulkan/icd.d/aurora_icd.aarch64.json
+    # Appended, since Brave keeps only the last feature list and the launchers pass their own.
+    --append-flags "--use-angle=vulkan --enable-features=BraveShowStrictFingerprintingMode,Vulkan,VaapiVideoDecoder,VaapiIgnoreDriverChecks,DefaultANGLEVulkan,VulkanFromANGLE,AcceleratedVideoEncoder,VaapiVideoEncoder"
+  ''
+  + ''
     )
   '';
 

@@ -82,9 +82,22 @@
         };
       };
 
+      home-manager.users.${self.lib.user.name} = {
+        programs.chromium.package = lib.mkForce (
+          pkgs.callPackage "${self}/modules/apps/brave-origin/_brave-origin.nix" { auroraVideo = true; }
+        );
+        xdg.desktopEntries."org.aurorasilicon.Play" = {
+          name = "Aurora Play";
+          noDisplay = true;
+        };
+      };
+
       programs.steam = {
         enable = true;
-        package = aurora.packages.aarch64-linux.steam;
+        package = aurora.packages.aarch64-linux.steam.override {
+          extraPreBwrapCmds = builtins.readFile ./_steam-box.sh;
+          extraBwrapArgs = [ "\"\${steam_box[@]}\"" ];
+        };
       };
       hardware.graphics.enable32Bit = lib.mkForce false;
       services.pipewire.alsa.support32Bit = lib.mkForce false;

@@ -61,7 +61,7 @@
         ++ lib.optionals stdenv.hostPlatform.isLinux [
           (symlinkJoin {
             name = "obs-studio-nvenc";
-            paths = [ (obs-studio.override { browserSupport = false; }) ];
+            paths = [ obs-studio ];
             nativeBuildInputs = [ makeWrapper ];
             # obs-nvenc-test dlopens libnvidia-encode.so.1 and nothing puts the driver dir on its search path.
             postBuild = ''
@@ -73,6 +73,7 @@
         ];
 
       xdg.configFile = {
+        "mpv/mpv.conf".text = "hwdec=auto-safe\n";
         "qBittorrent/qBittorrent.conf" = {
           force = true;
           text = qbtConfig;
