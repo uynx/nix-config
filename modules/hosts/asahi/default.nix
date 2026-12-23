@@ -26,6 +26,7 @@
 
       {
         networking.hostName = "asahi";
+        time.timeZone = inputs.nixpkgs.lib.mkForce "America/Chicago";
         networking.firewall.extraCommands = inputs.nixpkgs.lib.mkAfter ''
           iptables -A nixos-fw -p tcp -s 10.0.0.0/24 --dport 25565 -j nixos-fw-accept
           # SimpleX Link a mobile (5226 is used by the assistant bridge tunnel).
