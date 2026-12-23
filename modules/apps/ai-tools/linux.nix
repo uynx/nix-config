@@ -34,6 +34,33 @@
           '')
         ];
       };
+      agentBox = pkgs.writeShellApplication {
+        name = "agent-box";
+        text = ''
+          name=$1 exe=$2
+          shift 2
+          hide=(${lib.escapeShellArgs config.agentBox.hide})
+          if [ "''${#hide[@]}" -eq 0 ] || [ -n "''${AGENT_BOX:-}" ]; then
+            exec "$exe" "$@"
+          fi
+          args=()
+          for path in "''${hide[@]}"; do
+            path="''${path/#%r/$XDG_RUNTIME_DIR}"
+            if [ -d "$path" ]; then
+              args+=(--tmpfs "$path" --remount-ro "$path")
+            elif [ -e "$path" ]; then
+              args+=(--ro-bind /dev/null "$path")
+            fi
+          done
+          # tmux names a pane after argv[0], and terms finds agents by that name.
+          exec -a "$name" ${lib.getExe pkgs.bubblewrap} --dev-bind / / "''${args[@]}" \
+            --setenv AGENT_BOX ${boxShims} --setenv PATH "${boxShims}/bin:$PATH" \
+            -- "$exe" "$@"
+        '';
+      };
+      boxed =
+        name: exe:
+        pkgs.writeShellScriptBin name ''exec ${lib.getExe agentBox} ${name} ${lib.escapeShellArg exe} "$@"'';
       aiClis = pkgs.callPackage ./_ai-clis.nix { };
       # Trust is per git root (a trusted parent does not reach into a repo), so mark the root before every start.
       claude = pkgs.writeShellApplication {
@@ -50,23 +77,7 @@
             tmp=$(mktemp "$cfg.XXXXXX")
             if jq --arg p "$root" '.projects[$p].hasTrustDialogAccepted = true' "$cfg" >"$tmp"; then mv "$tmp" "$cfg"; else rm -f "$tmp"; fi
           fi
-          hide=(${lib.escapeShellArgs config.agentBox.hide})
-          if [ "''${#hide[@]}" -eq 0 ] || [ -n "''${AGENT_BOX:-}" ]; then
-            exec ${lib.getExe aiClis.claude-code} "$@"
-          fi
-          args=()
-          for path in "''${hide[@]}"; do
-            path="''${path/#%r/$XDG_RUNTIME_DIR}"
-            if [ -d "$path" ]; then
-              args+=(--tmpfs "$path" --remount-ro "$path")
-            elif [ -e "$path" ]; then
-              args+=(--ro-bind /dev/null "$path")
-            fi
-          done
-          # tmux names a pane after argv[0], and terms finds agents by that name.
-          exec -a claude ${lib.getExe pkgs.bubblewrap} --dev-bind / / "''${args[@]}" \
-            --setenv AGENT_BOX ${boxShims} --setenv PATH "${boxShims}/bin:$PATH" \
-            -- ${lib.getExe aiClis.claude-code} "$@"
+          exec ${lib.getExe agentBox} claude ${lib.getExe aiClis.claude-code} "$@"
         '';
       };
     in
@@ -74,7 +85,7 @@
       options.agentBox.hide = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];
-        description = "Files and folders Claude Code and everything it starts cannot see. `%r` is the runtime directory.";
+        description = "Files and folders the AI CLIs and everything they start cannot see. `%r` is the runtime directory.";
       };
 
       config = {
@@ -95,9 +106,15 @@
 
           claude
           outsideBox
-          aiClis.codex
-          aiClis.grok
-        ];
+          (boxed "codex" (lib.getExe aiClis.codex))
+          (boxed "grok" (lib.getExe aiClis.grok))
+        ]
+        ++ lib.optionals (config.agentBox.hide != [ ]) (
+          map (name: boxed name "${config.home.homeDirectory}/.local/bin/${name}") [
+            "agy"
+            "opencode"
+          ]
+        );
       };
     };
 }

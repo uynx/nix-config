@@ -51,7 +51,8 @@
             echo "update-ai-clis: another run is already installing, skipping" >&2
             exit 0
           fi
-          export PATH="$PATH:${home}/.local/bin"
+          # First, or the boxed agy and opencode stand in for the binaries this updates.
+          export PATH="${home}/.local/bin:$PATH"
           export CI=1
 
           skipped=0
@@ -285,8 +286,8 @@
                   ".claude/settings.json" = "claude-settings.json";
                   ".codex/config.toml" = "codex-config.toml";
                   ".codex/hooks.json" = "codex-hooks.json";
-                ".gemini/antigravity-cli/settings.json" = "antigravity-cli-settings.json";
-                ".gemini/config/hooks.json" = "agy-hooks.json";
+                  ".gemini/antigravity-cli/settings.json" = "antigravity-cli-settings.json";
+                  ".gemini/config/hooks.json" = "agy-hooks.json";
                 }
             )
           );
