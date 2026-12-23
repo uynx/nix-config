@@ -50,7 +50,7 @@
           Service = {
             StateDirectory = "minecraft-server";
             WorkingDirectory = "%S/minecraft-server";
-            ExecStart = "${pkgs.jdk27}/bin/java -Xms1G -Xmx3G -XX:MaxGCPauseMillis=50 -Dfabric.addMods=${mods} -jar ${launcher} nogui";
+            ExecStart = "${pkgs.jdk27}/bin/java -Xms1G -Xmx2G -XX:MaxGCPauseMillis=50 -Dfabric.addMods=${mods} -jar ${launcher} nogui";
             Sockets = "minecraft-server.socket";
             StandardInput = "socket";
             StandardOutput = "journal";
@@ -60,6 +60,7 @@
             TimeoutStopSec = 90;
             Restart = "on-failure";
             CPUWeight = 1000;
+            MemorySwapMax = 0;
           };
         };
         services.minecraft-playit = {
