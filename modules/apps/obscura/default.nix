@@ -47,10 +47,7 @@
             ip6 daddr ff02::1:2 udp sport 546 udp dport 547 accept
             icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
 
-            udp dport 53 accept
-            tcp dport 53 accept
-            tcp dport 853 accept
-            # Keep these endpoints aligned with system/dns-stamps.json.
+            # The only DNS allowed outside the tunnel; keep aligned with system/dns-stamps.json.
             ip daddr 149.112.112.112 tcp dport 443 accept
             ip6 daddr 2620:fe::fe tcp dport 443 accept
 
