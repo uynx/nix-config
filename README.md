@@ -33,6 +33,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `modules/apps/agent-browser/` | The AI's own headless Chromium on every host (`assistant-browser run`, `assistant-browser-direct run`, the Agent Browser window for sign-ins), started on first use; Brave on `darwin` |
 | `modules/apps/archmap/` | `archmap`, the one tool that writes each repo's as-built section of `ARCHITECTURE.md` from its code (`gen`) and fails when code and the hand-written Mermaid design disagree (`check`); `archmap --help` holds the design syntax |
 | `modules/apps/assistant-ssh/` | Key-only SSH access to asahi through the trusted Tailscale interface |
+| `modules/apps/minecraft-server/` | Asahi-only Fabric server for the 26.4.1 world: pinned mods, user unit started by hand, its playit.gg tunnel, and the open port |
 | `modules/apps/brave-vpn-tz/` | Asahi-only user service that keeps Brave's time zone on the Obscura exit's and relaunches Brave when it moves |
 | `modules/apps/site-block/` | Managed Brave policy, DNS filter and build assertion blocking unfiltered browsers on `asahi`, `x86` and `darwin` |
 | `modules/bundles/` | The switches a host flips, one line each covering both tiers, plus the Home Manager base wiring |

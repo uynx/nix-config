@@ -10,6 +10,7 @@
       hardwareAsahi
       cpuBatteryCap
       predictionMarkets
+      minecraftServer
 
       # `reb switch` flips ./desktop between niri and kde, then rebuilds and reboots.
       (
@@ -28,7 +29,6 @@
         networking.hostName = "asahi";
         time.timeZone = inputs.nixpkgs.lib.mkForce "America/Chicago";
         networking.firewall.extraCommands = inputs.nixpkgs.lib.mkAfter ''
-          iptables -A nixos-fw -p tcp -s 10.0.0.0/24 --dport 25565 -j nixos-fw-accept
           # SimpleX Link a mobile (5226 is used by the assistant bridge tunnel).
           iptables -A nixos-fw -p tcp -s 10.0.0.0/8 --dport 5227 -j nixos-fw-accept
           iptables -A nixos-fw -p tcp -s 172.16.0.0/12 --dport 5227 -j nixos-fw-accept
