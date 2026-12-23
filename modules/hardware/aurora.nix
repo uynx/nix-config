@@ -1,7 +1,7 @@
 { inputs, ... }:
 {
   flake.nixosModules.hardwareAurora =
-    { lib, pkgs, ... }:
+    { lib, ... }:
     let
       aurora = inputs.nixos-aurora;
     in
@@ -17,8 +17,9 @@
         loader.systemd-boot.extraFiles."m1n1/boot.bin" =
           "${aurora.nixosConfigurations.aurora-minimal.config.system.build.auroraStage2}/boot.bin";
 
-        # On an M1 Pro this driver rewrites a Secure Enclave record macOS also uses.
-        extraModprobeConfig = "install apple_sep ${pkgs.coreutils}/bin/false";
+        # Without keystore_only this driver rewrites Secure Enclave records macOS also uses.
+        extraModprobeConfig = "options apple_sep keystore_only=1 xart_guard=2";
+        blacklistedKernelModules = [ "apple_sep" ];
       };
 
       # Aurora waits for the GPU itself, and its display node has another path.
@@ -30,5 +31,45 @@
       };
       hardware.graphics.enable32Bit = lib.mkForce false;
       services.pipewire.alsa.support32Bit = lib.mkForce false;
+    };
+
+  flake.nixosModules.hardwareAuroraSleep =
+    { lib, pkgs, ... }:
+    {
+      systemd = {
+        sleep.settings.Sleep = {
+          AllowSuspend = lib.mkForce true;
+          SuspendState = "mem";
+          MemorySleepMode = "";
+        };
+
+        # The kernel refuses deep sleep until this driver is bound.
+        services.apple-sep = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.kmod}/bin/modprobe apple_sep";
+          };
+        };
+
+        services.lid-sleep = {
+          description = "Sleep after 20 idle minutes on battery with the lid closed";
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            ExecStart = lib.getExe (
+              pkgs.writeShellApplication {
+                name = "lid-sleep";
+                runtimeInputs = [
+                  pkgs.coreutils
+                  pkgs.systemd
+                ];
+                text = builtins.readFile ./_lid-sleep.sh;
+              }
+            );
+            Restart = "on-failure";
+          };
+        };
+      };
     };
 }

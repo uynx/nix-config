@@ -82,7 +82,7 @@ A few host lines are single modules instead of bundles, because a bundle around 
 
 On aarch64, apps with no stable ARM build run their official x86_64 release under FEX. They get registered in `x86Apps` (`apps/x86-emu/`), which emits a launcher into the Steam runner's FEX container with a per-app home under `~/.local/share/x86-apps/`, so this needs the `fex` runner on that host.
 
-`asahi` runs on Asahi's kernel or Aurora Silicon's, chosen by `modules/hosts/asahi/platform`. `aurora on` and `aurora off` flip that file, rebuild and reboot; Steam comes with Aurora. If Aurora's boot file does not start:
+`asahi` runs on Asahi's kernel or Aurora Silicon's, chosen by `modules/hosts/asahi/platform`. `aurora on` and `aurora off` flip that file, rebuild and reboot; Steam comes with Aurora. `aurora sleep on` adds deep sleep after 20 idle minutes on battery with the lid closed. If Aurora's boot file does not start:
 
 1. Hold the power button until the startup options appear and pick macOS.
 2. In Terminal: `diskutil list internal`, find the 500 MB `EFI` partition named `EFI - NIXOS`, then `sudo diskutil mount <that identifier, such as disk0s4>`.
@@ -92,6 +92,8 @@ On aarch64, apps with no stable ARM build run their official x86_64 release unde
 Docker on `asahi` starts on demand and needs `sudo`. A build assertion in `system/user.nix` refuses any user in the `docker` or `libvirtd` group.
 
 Every bundle needs `homeManagerBase` on either platform, since it carries the Home Manager wiring and the `shellHooks` option declarations.
+
+On `asahi`, Claude Code runs in a box (`agentBox.hide`) that hides the sops key, the SSH key file, the browser profiles and Bitwarden from it and everything it starts. Git and SSH work through the SSH agent, `secretspec` runs outside the box, and `outside-box <command>` runs any other command outside. The box stops programs that read files looking for keys; it does not stop an agent that asks for `outside-box`. `sudo` does not work inside. `AGENT_BOX=off claude` starts without it.
 
 On macOS the whole AI toolchain comes from Homebrew instead of pins (`claude-code`, `codex`, `grok-build`, `antigravity-cli`, `t3-code`, and the `opencode` formula), because the pins in `modules/apps/ai-tools/linux.nix` are aarch64-linux artifacts and the desktop apps come along with the casks anyway. On Linux, `update-ai-clis` bumps `pins.json` for `claude-code`, `codex` and `grok`, and rolls `agy`, `opencode` and `t3` into `~/.local/bin`. On the Mac, `greedyCasks` plus `onActivation.upgrade` keep the Homebrew casks current on every rebuild.
 

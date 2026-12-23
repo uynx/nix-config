@@ -21,13 +21,19 @@
       )
       android
 
-      # `aurora on` and `aurora off` flip ./platform, then rebuild and reboot.
-      (
-        if builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ./platform) == "aurora" then
-          hardwareAurora
-        else
-          { }
-      )
+      # The `aurora` command flips ./platform between asahi, aurora and aurora-sleep, then rebuilds and reboots.
+      {
+        imports =
+          {
+            asahi = [ ];
+            aurora = [ hardwareAurora ];
+            aurora-sleep = [
+              hardwareAurora
+              hardwareAuroraSleep
+            ];
+          }
+          .${builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ./platform)};
+      }
 
       ./_hardware-configuration.nix
       inputs.nixos-apple-silicon.nixosModules.apple-silicon-support
@@ -136,26 +142,54 @@
       }
       { home-manager.users.${self.lib.user.name}.imports = [ self.homeModules.braveVpnTz ]; }
       {
+        # Inside the box root's files look unowned, and ssh then refuses these two includes.
+        programs.ssh.systemd-ssh-proxy.enable = false;
+        virtualisation.libvirtd.sshProxy = false;
+
+        home-manager.users.${self.lib.user.name} =
+          { config, ... }:
+          {
+            agentBox.hide = [
+              (builtins.dirOf config.sops.age.keyFile)
+              config.sops.defaultSecretsMountPoint
+              "${config.xdg.configHome}/BraveSoftware"
+              "${config.xdg.configHome}/chromium/Default/Cookies"
+              "${config.xdg.configHome}/chromium/Default/Login Data"
+              "${config.xdg.configHome}/Bitwarden"
+              "${config.xdg.configHome}/Bitwarden CLI"
+              "${config.home.homeDirectory}/.mozilla"
+            ];
+          };
+      }
+      {
         home-manager.users.${self.lib.user.name}.programs.fish.functions.aurora.body = ''
           set -l file ~/nix-config/modules/hosts/asahi/platform
           set -l now (string trim < $file)
           set -l want
-          switch "$argv[1]"
+          switch "$argv"
               case on
                   set want aurora
               case off
                   set want asahi
+              case 'sleep on' 'sleep off'
+                  if test $now = asahi
+                      echo "Sleep needs Aurora. Run aurora on first."
+                      return 1
+                  end
+                  set want (test "$argv" = 'sleep on'; and echo aurora-sleep; or echo aurora)
               case '*'
-                  echo "aurora on   rebuild with Aurora's kernel and boot file, then reboot"
-                  echo "aurora off  go back to Asahi, then reboot"
-                  echo "This Mac is set to $now."
+                  echo "aurora on         use Aurora's kernel and boot file"
+                  echo "aurora off        go back to Asahi"
+                  echo "aurora sleep on   also sleep after 20 idle minutes on battery with the lid closed"
+                  echo "aurora sleep off  stay on Aurora without sleep"
+                  echo "Each one rebuilds and restarts. This Mac is set to $now."
                   return
           end
           if test $now = $want
               echo "Already set to $want."
               return
           end
-          if test $want = aurora
+          if test $now = asahi
               sudo cp /boot/m1n1/boot.bin /boot/m1n1/boot.bin.asahi
               and sudo cmp /boot/m1n1/boot.bin /boot/m1n1/boot.bin.asahi
               and sync
