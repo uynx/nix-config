@@ -1,9 +1,22 @@
-{ inputs, ... }:
+{ inputs, self, ... }:
 {
   flake.nixosModules.hardwareAurora =
-    { lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       aurora = inputs.nixos-aurora;
+      minimal = aurora.nixosConfigurations.aurora-minimal.extendModules {
+        # At the full panel height the greeter's login box never draws.
+        modules = [ { boot.m1n1ExtraOptions = "chosen.aurora,show-notch=0"; } ];
+      };
+      speakers = minimal.pkgs;
+      off = lib.genAttrs' [ "" "-provision" "-seat" "-selfcheck" "-sleep" "-switchtest" ] (
+        n: lib.nameValuePair "speakerguardd-v2${n}" { enable = false; }
+      );
     in
     {
       imports = [ aurora.nixosModules.hardware ];
@@ -15,12 +28,6 @@
 
       boot = {
         loader.systemd-boot.extraFiles."m1n1/boot.bin" =
-          let
-            # At the full panel height the greeter's login box never draws.
-            minimal = aurora.nixosConfigurations.aurora-minimal.extendModules {
-              modules = [ { boot.m1n1ExtraOptions = "chosen.aurora,show-notch=0"; } ];
-            };
-          in
           "${minimal.config.system.build.auroraStage2}/boot.bin";
 
         # Without keystore_only this driver rewrites Secure Enclave records macOS also uses.
@@ -28,8 +35,52 @@
         blacklistedKernelModules = [ "apple_sep" ];
       };
 
-      # Aurora waits for the GPU itself, and its display node has another path.
-      systemd.services.display-manager.preStart = lib.mkForce "";
+      # Aurora's speakerguardd refuses this Mac and holds the speakers at their floor, so use Asahi's protection.
+      # Never drop interlock-apply: it keeps them locked unless the whole Asahi speaker chain is installed.
+      services.udev.packages = [ speakers.speakersafetyd-nixpkgs ];
+      services.pipewire.wireplumber = {
+        configPackages = [ speakers.aurora-audio-legacy-speakers ];
+        extraLv2Packages = [
+          speakers.bankstown-lv2
+          speakers.lsp-plugins
+        ];
+      };
+      environment.etc = {
+        "aurora/speaker-stack.conf".text = "stack=speakersafetyd\n";
+        "aurora/wireplumber-data-dirs".text = "${
+          config.systemd.user.services.wireplumber.environment.XDG_DATA_DIRS or ""
+        }\n";
+      };
+
+      systemd = {
+        packages = [ speakers.speakersafetyd-nixpkgs ];
+        paths.speakerguardd-v2-seat.enable = false;
+        user.services = {
+          speakerguardd-v2-graph.enable = false;
+          speakerguardd-v2-session.enable = false;
+        };
+        services = off // {
+          aurora-speaker-upgrade.enable = false;
+          speakersafetyd = {
+            enable = true;
+            overrideStrategy = "asDropin";
+            serviceConfig = {
+              TimeoutStartSec = "infinity";
+              ExecStartPre = [
+                # Before login interlock-apply opens a session as the user, which starts the keyring locked.
+                (pkgs.writeShellScript "wait-for-wireplumber" ''
+                  until ${pkgs.procps}/bin/pgrep -u ${self.lib.user.name} -x wireplumber >/dev/null; do
+                    ${pkgs.coreutils}/bin/sleep 1
+                  done
+                '')
+                "+${speakers.aurora-speaker-stack}/bin/aurora-speaker-stack interlock-apply"
+              ];
+            };
+          };
+          # Aurora waits for the GPU itself, and its display node has another path.
+          display-manager.preStart = lib.mkForce "";
+        };
+      };
 
       programs.steam = {
         enable = true;

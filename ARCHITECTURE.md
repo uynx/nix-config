@@ -65,6 +65,7 @@ graph LR
   bundles --> system
   darwin --> lib
   darwin --> system
+  hardware --> lib
   hosts --> apps
   hosts --> bundles
   hosts --> darwin
