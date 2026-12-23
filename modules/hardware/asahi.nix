@@ -29,6 +29,7 @@ _: {
       ];
       kernel.sysctl = {
         "vm.swappiness" = 100;
+        "vm.page-cluster" = 0;
         "vm.vfs_cache_pressure" = 50;
       };
 
@@ -64,10 +65,6 @@ _: {
       MatchBus=spi
       MatchVendor=0x05AC
       AttrPalmSizeThreshold=1000
-    '';
-
-    services.udev.extraRules = ''
-      ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x17a0", ATTR{device}=="0x9755", ATTR{power/control}="auto"
     '';
 
     swapDevices = [
