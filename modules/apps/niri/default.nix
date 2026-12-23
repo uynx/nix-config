@@ -114,20 +114,6 @@ in
             RestartSec = 1;
           };
         };
-
-        home.packages = [
-          (pkgs.writers.writeDashBin "close-active" ''
-            set -eu
-
-            N=${lib.getExe pkgs.niri}
-            J=${lib.getExe pkgs.jq}
-            ACTIVE=$($N msg -j focused-window 2>/dev/null || echo '{}')
-            ID=$(printf '%s' "$ACTIVE" | $J -r '.id // empty')
-            APP=$(printf '%s' "$ACTIVE" | $J -r '.app_id // ""')
-            $N msg action close-window
-            command -v steam-asahi-stop >/dev/null && [ -n "$ID" ] && exec steam-asahi-stop --closed "$ID" "$APP" "$@"
-          '')
-        ];
       };
   };
 }

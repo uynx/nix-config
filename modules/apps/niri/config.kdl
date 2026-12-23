@@ -155,9 +155,8 @@ binds {
     Mod+Alt+L { spawn "loginctl" "lock-session"; }
 
     // Window management
-    // Closing an x86 app's last window ends the app; Mod+Q also stops the Steam container once no VM window is left.
-    Mod+W { spawn "close-active"; }
-    Mod+Q { spawn "close-active" "quit"; }
+    Mod+W { close-window; }
+    Mod+Q { close-window; }
     Mod+V { toggle-window-floating; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }

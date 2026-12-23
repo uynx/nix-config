@@ -20,7 +20,6 @@
           desktopNiri
       )
       android
-      (self.lib.gaming "muvm")
 
       ./_hardware-configuration.nix
       inputs.nixos-apple-silicon.nixosModules.apple-silicon-support
@@ -108,6 +107,15 @@
       { services.displayManager.sddm.settings.Theme.CursorSize = 48; }
       {
         boot.binfmt.emulatedSystems = [ "x86_64-linux" ];
+
+        virtualisation.docker = {
+          enable = true;
+          enableOnBoot = false;
+          daemon.settings.builder.gc = {
+            enabled = true;
+            defaultKeepStorage = "10GB";
+          };
+        };
       }
       {
         home-manager.users.${self.lib.user.name}.home.sessionVariables.GSK_RENDERER = "gl";
