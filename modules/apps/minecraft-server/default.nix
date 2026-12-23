@@ -56,6 +56,17 @@
     {
       networking.firewall.allowedTCPPorts = [ 25565 ];
 
+      systemd.services.minecraft-direct = {
+        description = "Answer direct Minecraft joins outside the VPN";
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${pkgs.nftables}/bin/nft -f ${./_direct.nft}";
+          ExecStop = "${pkgs.nftables}/bin/nft destroy table inet minecraft-direct";
+        };
+      };
+
       home-manager.users.${self.lib.user.name}.systemd.user = {
         sockets.minecraft-server.Socket = {
           ListenFIFO = "%t/minecraft-server.stdin";
