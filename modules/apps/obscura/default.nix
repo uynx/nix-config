@@ -28,6 +28,24 @@
         [ -x "$bin" ] || bin=${obscura}/bin/obscura
       '';
 
+      connectCity = pkgs.writers.writePython3Bin "obscura-connect-city" { flakeIgnore = [ "E501" ]; } (
+        builtins.readFile ./obscura_connect.py
+      );
+
+      obscuraConnect =
+        if config.obscura.exitCity == null then
+          pkgs.writeShellScriptBin "obscura-connect" ''
+            ${daemonClient}
+            exec "$bin" connect
+          ''
+        else
+          let
+            parts = lib.splitString "/" config.obscura.exitCity;
+          in
+          pkgs.writeShellScriptBin "obscura-connect" ''
+            exec ${connectCity}/bin/obscura-connect-city ${lib.elemAt parts 0} ${lib.elemAt parts 1}
+          '';
+
       lockdown-rules = pkgs.writeText "obscura-lockdown.nft" ''
         table inet obscura-lockdown
         delete table inet obscura-lockdown
@@ -66,104 +84,111 @@
       '';
     in
     {
-      environment.systemPackages = [ obscura ];
-
-      # Runs before the switch restarts units, so a VPN turned off under the old /run flag stays off.
-      system.activationScripts.obscuraOffFlag = ''
-        if [ -e /run/obscura-off ]; then touch /var/lib/obscura-off; fi
-      '';
-
-      systemd.services = {
-        obscura-lockdown = {
-          description = "Obscura egress lockdown";
-          wantedBy = [ "sysinit.target" ];
-          before = [
-            "network-pre.target"
-            "shutdown.target"
-          ];
-          wants = [ "network-pre.target" ];
-          conflicts = [ "shutdown.target" ];
-          unitConfig = {
-            DefaultDependencies = false;
-            ConditionCapability = "CAP_NET_ADMIN";
-            # vpn off writes this flag, so a switch or a reboot leaves the VPN off until vpn on; keep it off tmpfs.
-            ConditionPathExists = "!/var/lib/obscura-off";
-          };
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStart = "${pkgs.nftables}/bin/nft -f ${lockdown-rules}";
-            ExecStop = "${pkgs.nftables}/bin/nft destroy table inet obscura-lockdown";
-          };
-        };
-
-        obscura = {
-          description = "Obscura VPN";
-          wantedBy = [ "multi-user.target" ];
-          wants = [ "NetworkManager.service" ];
-          after = [
-            "network.target"
-            "NetworkManager.service"
-          ];
-
-          startLimitIntervalSec = 0;
-          unitConfig.ConditionPathExists = "!/var/lib/obscura-off";
-
-          restartIfChanged = false;
-
-          serviceConfig = {
-            ExecStartPre = "-${system-dns}";
-            ExecStart = "${obscura}/bin/obscura service --dns network-manager";
-            Group = "obscura";
-            UMask = "0007";
-            StateDirectory = "obscura";
-            StateDirectoryMode = "0700";
-            LogsDirectory = "obscura";
-            LogsDirectoryMode = "0700";
-
-            Type = "notify";
-            FileDescriptorStoreMax = 8;
-
-            Restart = "always";
-            RestartSec = 1;
-            RestartSteps = 5;
-            RestartMaxDelaySec = 30;
-          };
-        };
-
-        obscura-connect = {
-          description = "Obscura VPN tunnel";
-          wantedBy = [ "multi-user.target" ];
-          requires = [ "obscura.service" ];
-          after = [ "obscura.service" ];
-          unitConfig.ConditionPathExists = "!/var/lib/obscura-off";
-
-          restartIfChanged = false;
-
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStartPre = lib.mkIf hasAccount (
-              pkgs.writeShellScript "obscura-login" ''
-                ${daemonClient}
-                "$bin" status 2>&1 | ${pkgs.gnugrep}/bin/grep -q 'Not logged in' || exit 0
-                ${pkgs.coreutils}/bin/timeout 60 "$bin" login "$(< ${config.sops.secrets.obscura-account.path})"
-              ''
-            );
-            ExecStart = pkgs.writeShellScript "obscura-connect" ''
-              ${daemonClient}
-              exec ${pkgs.coreutils}/bin/timeout 90 "$bin" connect
-            '';
-            TimeoutStartSec = 120;
-            SuccessExitStatus = "SIGTERM 124";
-          };
-        };
+      options.obscura.exitCity = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "[a-z]{2}/[a-z]{3}");
+        default = null;
       };
 
-      sops.secrets = lib.mkIf hasAccount { obscura-account = { }; };
+      config = {
+        environment.systemPackages = [
+          obscura
+          obscuraConnect
+        ];
 
-      users.groups.obscura = { };
-      users.users.${self.lib.user.name}.extraGroups = [ "obscura" ];
+        # Runs before the switch restarts units, so a VPN turned off under the old /run flag stays off.
+        system.activationScripts.obscuraOffFlag = ''
+          if [ -e /run/obscura-off ]; then touch /var/lib/obscura-off; fi
+        '';
+
+        systemd.services = {
+          obscura-lockdown = {
+            description = "Obscura egress lockdown";
+            wantedBy = [ "sysinit.target" ];
+            before = [
+              "network-pre.target"
+              "shutdown.target"
+            ];
+            wants = [ "network-pre.target" ];
+            conflicts = [ "shutdown.target" ];
+            unitConfig = {
+              DefaultDependencies = false;
+              ConditionCapability = "CAP_NET_ADMIN";
+              # vpn off writes this flag, so a switch or a reboot leaves the VPN off until vpn on; keep it off tmpfs.
+              ConditionPathExists = "!/var/lib/obscura-off";
+            };
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${pkgs.nftables}/bin/nft -f ${lockdown-rules}";
+              ExecStop = "${pkgs.nftables}/bin/nft destroy table inet obscura-lockdown";
+            };
+          };
+
+          obscura = {
+            description = "Obscura VPN";
+            wantedBy = [ "multi-user.target" ];
+            wants = [ "NetworkManager.service" ];
+            after = [
+              "network.target"
+              "NetworkManager.service"
+            ];
+
+            startLimitIntervalSec = 0;
+            unitConfig.ConditionPathExists = "!/var/lib/obscura-off";
+
+            restartIfChanged = false;
+
+            serviceConfig = {
+              ExecStartPre = "-${system-dns}";
+              ExecStart = "${obscura}/bin/obscura service --dns network-manager";
+              Group = "obscura";
+              UMask = "0007";
+              StateDirectory = "obscura";
+              StateDirectoryMode = "0700";
+              LogsDirectory = "obscura";
+              LogsDirectoryMode = "0700";
+
+              Type = "notify";
+              FileDescriptorStoreMax = 8;
+
+              Restart = "always";
+              RestartSec = 1;
+              RestartSteps = 5;
+              RestartMaxDelaySec = 30;
+            };
+          };
+
+          obscura-connect = {
+            description = "Obscura VPN tunnel";
+            wantedBy = [ "multi-user.target" ];
+            requires = [ "obscura.service" ];
+            after = [ "obscura.service" ];
+            unitConfig.ConditionPathExists = "!/var/lib/obscura-off";
+
+            restartIfChanged = false;
+
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStartPre = lib.mkIf hasAccount (
+                pkgs.writeShellScript "obscura-login" ''
+                  ${daemonClient}
+                  "$bin" status 2>&1 | ${pkgs.gnugrep}/bin/grep -q 'Not logged in' || exit 0
+                  ${pkgs.coreutils}/bin/timeout 60 "$bin" login "$(< ${config.sops.secrets.obscura-account.path})"
+                ''
+              );
+              ExecStart = "${pkgs.coreutils}/bin/timeout 90 ${obscuraConnect}/bin/obscura-connect";
+              TimeoutStartSec = 120;
+              SuccessExitStatus = "SIGTERM 124";
+            };
+          };
+        };
+
+        sops.secrets = lib.mkIf hasAccount { obscura-account = { }; };
+
+        users.groups.obscura = { };
+        users.users.${self.lib.user.name}.extraGroups = [ "obscura" ];
+      };
     }
   );
 
@@ -184,7 +209,7 @@
       if test "$obscuraWasOn" = 1
           string match -q (realpath (command -v obscura))" *" (ps -o args= -p (systemctl show -p MainPID --value obscura.service))
           or sudo systemctl try-restart obscura.service
-          obscura connect
+          obscura-connect
         else if test "$obscuraWasOn" = 0
           sudo systemctl stop obscura.service obscura-lockdown.service
       end
@@ -195,7 +220,7 @@
           case fix
               sudo rm -f /var/lib/obscura-off
               and sudo systemctl restart dnscrypt-proxy.service obscura.service
-              and obscura connect
+              and obscura-connect
           case off
               sudo touch /var/lib/obscura-off
               and sudo systemctl stop obscura.service obscura-lockdown.service
@@ -204,7 +229,7 @@
               sudo rm -f /var/lib/obscura-off
               and sudo systemctl start obscura-lockdown.service obscura.service
               and sudo systemctl restart dnscrypt-proxy.service
-              and obscura connect
+              and obscura-connect
           case '*'
               echo "vpn fix  restart the daemon, kill switch stays on"
               echo "vpn off  daemon and kill switch off, survives reboot — unprotected network"

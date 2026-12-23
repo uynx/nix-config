@@ -1,0 +1,11 @@
+table inet minecraft-direct
+delete table inet minecraft-direct
+
+table inet minecraft-direct {
+  chain output {
+    type route hook output priority mangle; policy accept;
+
+    # Obscura's own mark: past its routing rule and past obscura-lockdown.
+    oifname "obscuravpn" tcp sport 25565 ct direction reply meta mark set 0x6f627363
+  }
+}

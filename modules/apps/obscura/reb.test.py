@@ -18,8 +18,8 @@ class RebuildVpnTest(unittest.TestCase):
                 'sudo': '#!/bin/sh\nexec "$@"\n',
                 'systemctl': '#!/bin/sh\nif [ "$1" = is-active ]; then [ "$BEFORE" != off ]; elif [ "$1" = stop ]; then echo stop >> "$TRACE"; else echo 123; fi\n',
                 'ps': '#!/bin/sh\nprintf "%s service\\n" "$FIXTURE/obscura"\n',
-                'obscura': '#!/bin/sh\nif [ "$1" = status ]; then if [ "$BEFORE" = unavailable ]; then exit 1; elif [ "$BEFORE" = on ]; then echo "VPN is connected to test."; else echo "VPN is disconnected."; fi; else echo connect >> "$TRACE"; fi\n',
-                'obscura-connect-denver': '#!/bin/sh\necho connect >> "$TRACE"\n',
+                'obscura': '#!/bin/sh\nif [ "$1" = status ]; then if [ "$BEFORE" = unavailable ]; then exit 1; elif [ "$BEFORE" = on ]; then echo "VPN is connected to test."; else echo "VPN is disconnected."; fi; else echo obscura-connect-raw >> "$TRACE"; fi\n',
+                'obscura-connect': '#!/bin/sh\necho connect >> "$TRACE"\n',
             }
             for name, body in commands.items():
                 path = root / name
@@ -37,7 +37,7 @@ class RebuildVpnTest(unittest.TestCase):
         body = re.search(r"vpn\.body = ''(.*?)'';", source, re.S).group(1)
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in ('sudo', 'obscura'):
+            for name in ('sudo', 'obscura', 'obscura-connect'):
                 (root / name).write_text('#!/bin/sh\necho "' + name + ' $*" >> "$TRACE"\n')
                 (root / name).chmod(0o755)
             env = dict(os.environ, TRACE=str(root / 'trace'), PATH=folder + ':' + os.environ['PATH'])
@@ -51,7 +51,9 @@ class RebuildVpnTest(unittest.TestCase):
 
     def test_vpn_on_and_fix_clear_the_flag_first(self):
         for arg in ('on', 'fix'):
-            self.assertEqual(self.vpn(arg)[0], 'sudo rm -f /var/lib/obscura-off')
+            trace = self.vpn(arg)
+            self.assertEqual(trace[0], 'sudo rm -f /var/lib/obscura-off')
+            self.assertEqual(trace[-1].strip(), 'obscura-connect')
 
     def test_units_skip_while_flagged(self):
         source = Path(__file__).with_name('default.nix').read_text()

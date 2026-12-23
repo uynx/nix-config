@@ -41,6 +41,7 @@
       {
         networking.hostName = "asahi";
         time.timeZone = inputs.nixpkgs.lib.mkForce "America/Chicago";
+        obscura.exitCity = "us/dal";
         networking.firewall.extraCommands = inputs.nixpkgs.lib.mkAfter ''
           # SimpleX Link a mobile (5226 is used by the assistant bridge tunnel).
           iptables -A nixos-fw -p tcp -s 10.0.0.0/8 --dport 5227 -j nixos-fw-accept
