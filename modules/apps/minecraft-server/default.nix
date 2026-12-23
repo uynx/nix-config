@@ -31,6 +31,27 @@
         recursiveHash = true;
         postFetch = "install -Dm755 $downloadedFile $out/bin/playitd";
       };
+      # PrivateUsers also blocks reading the home folder through /proc/<pid>/root of other processes.
+      isolated = {
+        ProtectHome = "tmpfs";
+        ProtectSystem = "strict";
+        PrivateUsers = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        InaccessiblePaths = [ "-/run/docker.sock" ];
+        NoNewPrivileges = true;
+        RestrictNamespaces = true;
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+          "AF_NETLINK"
+        ];
+        SystemCallFilter = [ "@system-service" ];
+        SystemCallArchitectures = "native";
+        LockPersonality = true;
+        ProtectKernelTunables = true;
+        ProtectControlGroups = true;
+      };
     in
     {
       home-manager.users.${self.lib.user.name}.systemd.user = {
@@ -45,8 +66,9 @@
             Requires = [ "minecraft-server.socket" ];
             After = [ "minecraft-server.socket" ];
           };
-          Service = {
+          Service = isolated // {
             StateDirectory = "minecraft-server";
+            BindPaths = [ "%S/minecraft-server" ];
             WorkingDirectory = "%S/minecraft-server";
             ExecStart = "${pkgs.jdk27}/bin/java -Xms1G -Xmx2G -XX:MaxGCPauseMillis=50 -Dfabric.addMods=${mods} -jar ${launcher} nogui";
             Sockets = "minecraft-server.socket";
@@ -68,10 +90,12 @@
             After = [ "minecraft-server.service" ];
             ConditionPathExists = "%S/minecraft-playit/playit.toml";
           };
-          Service = {
+          Service = isolated // {
             StateDirectory = "minecraft-playit";
+            BindPaths = [ "%S/minecraft-playit" ];
+            RestrictAddressFamilies = isolated.RestrictAddressFamilies ++ [ "AF_UNIX" ];
             StateDirectoryMode = "0700";
-            ExecStart = "${playitd}/bin/playitd --secret-path %S/minecraft-playit/playit.toml --socket-path %t/minecraft-playit.sock";
+            ExecStart = "${playitd}/bin/playitd --secret-path %S/minecraft-playit/playit.toml --socket-path /tmp/minecraft-playit.sock";
             Restart = "always";
             RestartSec = 5;
           };
