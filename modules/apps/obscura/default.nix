@@ -60,6 +60,13 @@
         }
       '';
 
+      # Obscura's "Default" DNS replaces dnscrypt while the tunnel is up, and no CLI command changes it.
+      system-dns = pkgs.writeShellScript "obscura-system-dns" ''
+        umask 077
+        f=$STATE_DIRECTORY/config.json
+        [ -s "$f" ] || echo '{}' > "$f"
+        ${pkgs.jq}/bin/jq '.dns = "System"' "$f" > "$f.new" && ${pkgs.coreutils}/bin/mv "$f.new" "$f"
+      '';
     in
     {
       environment.systemPackages = [ obscura ];
@@ -108,6 +115,7 @@
           restartIfChanged = false;
 
           serviceConfig = {
+            ExecStartPre = "-${system-dns}";
             ExecStart = "${obscura}/bin/obscura service --dns network-manager";
             Group = "obscura";
             UMask = "0007";
