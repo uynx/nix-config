@@ -294,7 +294,8 @@
           codexHookTrust = lib.hm.dag.entryAfter [ "aiSettings" ] ''
             PATH="$PATH:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin:/opt/homebrew/bin"
             if command -v codex >/dev/null && [ -x "${dotfiles}/hooks/codex-hook-trust" ]; then
-              "${dotfiles}/hooks/codex-hook-trust" || true
+              # At boot Codex can take 20 s to not answer, and the login screen waits for this script.
+              "${dotfiles}/hooks/codex-hook-trust" >/dev/null 2>&1 &
             fi
           '';
         }
