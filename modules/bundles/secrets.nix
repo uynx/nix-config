@@ -1,10 +1,7 @@
 { self, ... }:
 let
   bundle = self.lib.mkBundle {
-    nixos = with self.nixosModules; [
-      sops
-      enteAuth
-    ];
+    nixos = [ self.nixosModules.sops ];
     home = with self.homeModules; [
       sops
       passwords
