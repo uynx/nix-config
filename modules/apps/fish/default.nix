@@ -3,7 +3,13 @@ let
   fishOverlay = moduleWithSystem (
     { self', ... }:
     {
-      nixpkgs.overlays = [ (_: _: { fish = self'.packages.fish; }) ];
+      nixpkgs.overlays = [
+        (_: prev: {
+          fish = self'.packages.fish;
+          # direnv tests against fish, so our wrapped one would make it compile.
+          direnv = prev.direnv.override { inherit (prev) fish; };
+        })
+      ];
     }
   );
 in
