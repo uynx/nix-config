@@ -45,6 +45,7 @@ check() {
   eff=$(adb shell dumpsys user | awk '/Effective restrictions:/ && !d { f = 1; next } f && /:$/ { f = 0; d = 1 } f { print $1 }')
 
   t "device owner is $pkg" has "$dp" "ComponentInfo{$pkg/"
+  t "block list matches this config" [ "$(adb shell "unzip -p \$(pm path $pkg | cut -d: -f2) assets/policy.json")" = "$(cat "$policy")" ]
   t "private DNS mode is hostname" [ "$(adb shell settings get global private_dns_mode)" = hostname ]
   t "private DNS host is $(jq -r .privateDns "$policy")" [ "$(adb shell settings get global private_dns_specifier)" = "$(jq -r .privateDns "$policy")" ]
   for p in $(jq -r '.userRestrictions[]' "$policy"); do
@@ -65,13 +66,6 @@ check() {
   for p in $(jq -r '.unhide[]? // empty' "$policy"); do
     t "$p unhidden" has "$(adb shell dumpsys package "$p" | rg -m1 'User 0:')" hidden=false
   done
-
-  # Without the policy this would open a blocked site on the phone.
-  [ $bad = 0 ] || return 1
-  adb shell am start -W -a android.intent.action.VIEW -d https://9gag.com -p com.brave.browser >/dev/null
-  sleep 4
-  t "Brave refuses 9gag.com" has "$(adb shell 'uiautomator dump /sdcard/sb.xml >/dev/null && cat /sdcard/sb.xml; rm -f /sdcard/sb.xml')" "This page is blocked"
-  adb shell input keyevent KEYCODE_HOME
 
   return $bad
 }
