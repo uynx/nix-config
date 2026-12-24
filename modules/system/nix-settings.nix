@@ -5,6 +5,13 @@
 
     nixpkgs.overlays = [ self.lib.determinateNixOverlay ];
 
+    # Builds at full weight starved x86's traders of memory until it dropped off the network.
+    systemd.services.nix-daemon.serviceConfig = {
+      CPUWeight = 20;
+      IOWeight = 20;
+      MemoryHigh = "50%";
+    };
+
     nixpkgs.config.allowUnfree = true;
     nix = {
       channel.enable = false;
