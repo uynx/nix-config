@@ -5,21 +5,6 @@
       _:
       { pkgs, ... }:
       {
-        nixpkgs.overlays = [
-          (_: prev: {
-            wvkbd = prev.wvkbd.overrideAttrs (
-              old:
-              let
-                patch = ./. + "/wvkbd-layout-${old.version}.patch";
-              in
-              {
-                # Replaces the "fullwide" layout with a plain US keyboard; the bar button launches only that layout.
-                patches = (old.patches or [ ]) ++ prev.lib.optional (builtins.pathExists patch) patch;
-              }
-            );
-          })
-        ];
-
         # Scoped by prgname: a FONTCONFIG_FILE on noctalia leaks to every app it launches and turns Ghostty's Hack into Noto Sans.
         fonts.fontconfig.localConf = builtins.readFile ./fonts.conf;
 

@@ -33,10 +33,7 @@ in
       {
         imports = [ wlib.modules.default ];
 
-        # niri has no option for the initial screenshot selection
-        package = pkgs.niri.overrideAttrs (old: {
-          patches = (old.patches or [ ]) ++ [ ./screenshot-full-selection.patch ];
-        });
+        package = pkgs.niri;
 
         passthru.providedSessions = [ "niri" ];
 

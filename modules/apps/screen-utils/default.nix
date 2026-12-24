@@ -3,12 +3,7 @@
     { pkgs, ... }:
     {
       environment.systemPackages = [ pkgs.showmethekey ];
-      programs.wshowkeys = {
-        enable = true;
-        package = pkgs.wshowkeys.overrideAttrs (old: {
-          patches = (old.patches or [ ]) ++ [ ./wshowkeys-persist.patch ];
-        });
-      };
+      programs.wshowkeys.enable = true;
     };
 
   flake.homeModules.screenUtils =

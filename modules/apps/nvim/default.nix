@@ -33,12 +33,8 @@
                   "darwinConfigurations.darwin"
                 else
                   ''nixosConfigurations.''${builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile /etc/hostname)}'';
-              inherit isDarwin;
             })
-          ]
-          ++ pkgs.lib.optional (!isDarwin) {
-            vim.lsp.servers.some-sass-language-server.filetypes = [ "css" ];
-          };
+          ];
         }).neovim;
     };
 

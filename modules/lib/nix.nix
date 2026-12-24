@@ -1,8 +1,10 @@
 { self, inputs, ... }:
 {
   flake.lib = {
-    determinateNixOverlay = final: _: {
+    determinateNixOverlay = final: prev: {
       nix = inputs.determinate.inputs.nix.packages.${final.stdenv.hostPlatform.system}.default;
+      # Built against our nix it would compile.
+      comma = prev.comma.override { inherit (prev) nix; };
     };
 
     caches = {

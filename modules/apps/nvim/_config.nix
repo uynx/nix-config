@@ -8,7 +8,6 @@
   typosLsp,
   flakePath,
   hostAttr,
-  isDarwin,
   c,
 }:
 {
@@ -161,15 +160,10 @@
       typescript.enable = true;
       tsx.enable = true;
       html.enable = true;
-      css = {
-        enable = true;
-        lsp.enable = isDarwin;
-      };
+      css.enable = true;
       scss = {
         enable = true;
-        lsp.servers = [
-          (if isDarwin then "vscode-css-language-server" else "some-sass-language-server")
-        ];
+        lsp.servers = [ "vscode-css-language-server" ];
       };
       svelte.enable = true;
       vue.enable = true;

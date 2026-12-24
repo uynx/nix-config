@@ -16,6 +16,7 @@ in
       home.packages =
         with pkgs;
         [
+          comma
           dust
           duf
           procs
@@ -64,7 +65,6 @@ in
           };
         };
         nix-index.enable = true;
-        nix-index-database.comma.enable = true;
 
         man.generateCaches = pkgs.stdenv.hostPlatform.isLinux;
 
