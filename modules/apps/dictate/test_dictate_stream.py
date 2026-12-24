@@ -85,7 +85,7 @@ class Phrases(unittest.TestCase):
         self.assertGreater(seconds(out[0]), 3.0)
 
     def test_a_soft_voice_in_a_silent_room_is_kept(self):
-        out = feed_all(Segmenter(), hiss(2, amp=4) + tone(3, amp=50) + hiss(2, amp=4))
+        out = feed_all(Segmenter(), hiss(2, amp=4) + tone(3, amp=28) + hiss(2, amp=4))
         self.assertEqual(len(out), 1)
         self.assertGreater(seconds(out[0]), 3.0)
 
