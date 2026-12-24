@@ -66,6 +66,8 @@
         };
         services = off // {
           aurora-speaker-upgrade.enable = false;
+          # It makes every lid close sleep, on the charger too, over the logind settings in asahi.nix.
+          aurora-m5-sleep-policy.enable = false;
           speakersafetyd = {
             enable = true;
             overrideStrategy = "asDropin";
