@@ -84,10 +84,16 @@ class Phrases(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertGreater(seconds(out[0]), 3.0)
 
+    def test_a_soft_voice_in_a_silent_room_is_kept(self):
+        out = feed_all(Segmenter(), hiss(2, amp=4) + tone(3, amp=50) + hiss(2, amp=4))
+        self.assertEqual(len(out), 1)
+        self.assertGreater(seconds(out[0]), 3.0)
+
     def test_room_noise_alone_produces_nothing(self):
-        seg = Segmenter()
-        self.assertEqual(feed_all(seg, hiss(5)), [])
-        self.assertEqual(seg.flush(), None)
+        for amp in (4, 35, 80):
+            seg = Segmenter()
+            self.assertEqual(feed_all(seg, hiss(5, amp)), [])
+            self.assertEqual(seg.flush(), None)
 
     def test_chunks_that_split_a_sample_are_handled(self):
         audio = tone(1) + quiet(1)

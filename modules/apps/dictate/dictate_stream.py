@@ -9,8 +9,8 @@ DEBUG = "/tmp/dictate-debug"
 
 
 class Segmenter:
-    def __init__(self, level=60, ratio=3, pause=0.6, lead=0.2, minimum=0.3, longest=15.0):
-        self.level, self.ratio, self.floor = level, ratio, level / ratio
+    def __init__(self, level=25, ratio=3, floor=20, pause=0.6, lead=0.2, minimum=0.3, longest=15.0):
+        self.level, self.ratio, self.floor = level, ratio, floor
         self.pause, self.lead, self.minimum, self.longest = (round(s * 50) for s in (pause, lead, minimum, longest))
         self.tail = b""
         self.recent = deque(maxlen=self.lead)
