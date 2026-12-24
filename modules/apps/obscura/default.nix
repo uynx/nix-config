@@ -81,12 +81,12 @@
         }
       '';
 
-      # "Default" offers Obscura's resolver beside dnscrypt, and no CLI command changes it.
-      system-dns = pkgs.writeShellScript "obscura-system-dns" ''
+      # "Default" offers Obscura's resolver beside dnscrypt, and no CLI command changes either setting.
+      settings = pkgs.writeShellScript "obscura-settings" ''
         umask 077
         f=$STATE_DIRECTORY/config.json
         [ -s "$f" ] || echo '{}' > "$f"
-        ${pkgs.jq}/bin/jq '.dns = "System"' "$f" > "$f.new" && ${pkgs.coreutils}/bin/mv "$f.new" "$f"
+        ${pkgs.jq}/bin/jq '.dns = "System" | .feature_flags.postQuantumTunnel = true' "$f" > "$f.new" && ${pkgs.coreutils}/bin/mv "$f.new" "$f"
       '';
     in
     {
@@ -145,7 +145,7 @@
             restartIfChanged = false;
 
             serviceConfig = {
-              ExecStartPre = "-${system-dns}";
+              ExecStartPre = "-${settings}";
               ExecStart = "${obscura}/bin/obscura service --dns network-manager";
               Group = "obscura";
               UMask = "0007";
