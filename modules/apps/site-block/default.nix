@@ -411,7 +411,8 @@ let
           "no_user_switch"
         ],
         hidden: ["app.vanadium.browser", "org.mozilla.firefox"],
-        appRestrictions: { "com.brave.browser": . }
+        appRestrictions: { "com.brave.browser": . },
+        vpn: { app: "net.obscura.vpnclientapp", exempt: ["chat.simplex.app"] }
       }' ${policy} > $out
     '';
   };

@@ -6,6 +6,31 @@ updater=$(adb shell pm list users | awk -F '[:{]' -v name="$profile" '$3 == name
 
 has() { rg -qF -- "$2" <<<"$1"; }
 
+vpn=$(jq -r '.vpn.app // empty' "$policy")
+vpn_exempt=$(jq -r '.vpn.exempt // [] | join(",")' "$policy")
+
+vpn_blocks() {
+  local uid
+  uid=$(adb shell pm list packages -U --user 0 "$1" </dev/null | awk -F '[: ,]' -v p="$1" '$2 == p { print $4 }')
+  [ -n "$uid" ] || return 2
+  adb shell ip rule </dev/null | awk -v u="$uid" '/ prohibit/ { for (i = 1; i < NF; i++) if ($i == "uidrange") { split($(i + 1), r, "-"); if (u >= r[1] + 0 && u <= r[2] + 0) hit = 1 } } END { exit !hit }'
+}
+
+vpn_lets_out() {
+  local rc=0
+  vpn_blocks "$1" || rc=$?
+  [ $rc = 1 ]
+}
+
+set_vpn() {
+  local old new="$vpn 1 $vpn_exempt"
+  old=$(adb shell "echo \$(settings get secure always_on_vpn_app) \$(settings get secure always_on_vpn_lockdown) \$(settings get secure always_on_vpn_lockdown_whitelist)")
+  [ "$old" != "$new" ] || return 0
+  adb shell "settings put secure always_on_vpn_app $vpn; settings put secure always_on_vpn_lockdown 1; settings put secure always_on_vpn_lockdown_whitelist $vpn_exempt"
+  # Android reads these only at boot, and either VPN switch in Settings clears the list.
+  echo "VPN block written. Restart the phone, then run: phone-sync --check"
+}
+
 check() {
   local bad=0 dp eff p
   t() {
@@ -27,6 +52,12 @@ check() {
   done
   if [ -n "$updater" ]; then
     t "$profile runs unlocked" has "$(adb shell am get-started-user-state "$updater")" RUNNING_UNLOCKED
+  fi
+  if [ -n "$vpn" ]; then
+    t "VPN block covers com.brave.browser" vpn_blocks com.brave.browser
+    for p in ${vpn_exempt//,/ }; do
+      t "VPN block lets $p out" vpn_lets_out "$p"
+    done
   fi
   for p in $(jq -r '.hidden[]? // empty' "$policy"); do
     t "$p unavailable" rg -q '^(Unable to find package:| +User 0: .*(installed=false|hidden=true))' <<<"$(adb shell dumpsys package "$p")"
@@ -57,5 +88,6 @@ if [ "${1:-}" != --check ]; then
   adb shell pm grant "$pkg" android.permission.INTERNET
   # Android refuses a device owner while any account exists on the phone.
   has "$(adb shell dumpsys device_policy)" "ComponentInfo{$pkg/" || adb shell dpm set-device-owner "$pkg/.Admin"
+  if [ -n "$vpn" ]; then set_vpn; fi
 fi
 check
