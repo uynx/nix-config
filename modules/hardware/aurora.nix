@@ -32,12 +32,6 @@
         # Without keystore_only this driver rewrites Secure Enclave records macOS also uses.
         extraModprobeConfig = "options apple_sep keystore_only=1 xart_guard=2";
         blacklistedKernelModules = [ "apple_sep" ];
-
-        # The display driver clears the console when it loads, which strands a disk password prompt already on it.
-        initrd.systemd.services.systemd-ask-password-console = {
-          overrideStrategy = "asDropin";
-          serviceConfig.ExecStartPre = "-/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do read -r n 2>/dev/null </sys/class/graphics/fb0/name; [ \"$$n\" = appledrmfb ] && break; /bin/sleep 0.2; done'";
-        };
       };
 
       # Aurora's speakerguardd refuses this Mac and holds the speakers at their floor, so use Asahi's protection.
