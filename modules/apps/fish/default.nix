@@ -146,6 +146,29 @@ in
           '';
         in
         {
+          programs.bash = {
+            enable = true;
+            # ssh commands run a non-login shell, which would miss these.
+            bashrcExtra = ". ${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
+            # Only a terminal's first shell: `nix develop`, `$SHELL -ilc` and a typed `bash` must stay bash.
+            initExtra = lib.mkBefore ''
+              if shopt -q login_shell && [[ -t 0 && -z ''${BASH_EXECUTION_STRING-} ]]; then
+                exec ${lib.getExe config.programs.fish.package} --login
+              fi
+            '';
+          };
+
+          home.packages = map (
+            name:
+            pkgs.writeShellScriptBin name ''
+              exec ${lib.getExe config.programs.fish.package} -c '${name} $argv' -- "$@"
+            ''
+          ) (lib.attrNames (removeAttrs config.programs.fish.functions [
+            "bg"
+            "lg"
+            "y"
+          ]));
+
           programs.fish = {
             enable = true;
             package = self'.packages.fish;

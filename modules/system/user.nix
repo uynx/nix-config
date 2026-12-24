@@ -31,7 +31,6 @@
           "audio"
           "kvm"
         ];
-        shell = pkgs.fish;
       };
     };
 }
