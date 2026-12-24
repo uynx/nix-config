@@ -11,7 +11,7 @@
     };
     # Keeps its own nixpkgs, so its kernel and Mesa come from its cache.
     nixos-aurora = {
-      url = "github:aurora-silicon/nixos-aurora/eaf8a73f47e163d3ceaa763affbb2609e3eb2148";
+      url = "github:aurora-silicon/nixos-aurora/4390934651b0694cf748ddd2f12d701e6f34f462";
       inputs.nuschtos-search.follows = "";
     };
     home-manager = {
