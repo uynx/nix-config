@@ -37,7 +37,7 @@ class RebuildVpnTest(unittest.TestCase):
         body = re.search(r"vpn\.body = ''(.*?)'';", source, re.S).group(1)
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in ('sudo', 'obscura', 'obscura-connect'):
+            for name in ('sudo', 'obscura', 'obscura-connect', 'obscura-connect-city'):
                 (root / name).write_text('#!/bin/sh\necho "' + name + ' $*" >> "$TRACE"\n')
                 (root / name).chmod(0o755)
             env = dict(os.environ, TRACE=str(root / 'trace'), PATH=folder + ':' + os.environ['PATH'])
@@ -54,6 +54,9 @@ class RebuildVpnTest(unittest.TestCase):
             trace = self.vpn(arg)
             self.assertEqual(trace[0], 'sudo rm -f /var/lib/obscura-off')
             self.assertEqual(trace[-1].strip(), 'obscura-connect')
+
+    def test_vpn_with_a_city_switches_exit(self):
+        self.assertEqual(self.vpn('us/nyc'), ['obscura-connect-city us nyc'])
 
     def test_units_skip_while_flagged(self):
         source = Path(__file__).with_name('default.nix').read_text()

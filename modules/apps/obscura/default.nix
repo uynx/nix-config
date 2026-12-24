@@ -99,6 +99,7 @@
         environment.systemPackages = [
           obscura
           obscuraConnect
+          connectCity
         ];
 
         # Runs before the switch restarts units, so a VPN turned off under the old /run flag stays off.
@@ -236,7 +237,10 @@
               and sudo systemctl start obscura-lockdown.service obscura.service
               and sudo systemctl restart dnscrypt-proxy.service
               and obscura-connect
+          case '*/*'
+              timeout 30 obscura-connect-city (string split / -- $argv[1])
           case '*'
+              echo "vpn us/nyc  switch exit city (us/dal, us/chi, us/lax) until vpn on or a rebuild"
               echo "vpn fix  restart the daemon, kill switch stays on"
               echo "vpn off  daemon and kill switch off, survives reboot — unprotected network"
               echo "vpn on   both back"
