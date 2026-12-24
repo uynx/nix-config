@@ -24,8 +24,8 @@
 
       hardware.asahi.enable = lib.mkForce false;
 
-      # This toggle also makes wheel a trusted Nix user, which is root without a password.
       aurora.hardware.substituter.enable = false;
+      environment.systemPackages = [ minimal.pkgs.aurora-diag ];
 
       boot = {
         loader.systemd-boot.extraFiles."m1n1/boot.bin" =
