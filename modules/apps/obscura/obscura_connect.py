@@ -61,9 +61,9 @@ def connect_city(country, city, sock_paths=SOCKETS):
         known_version = status['version']
         connected = status['vpnStatus'].get('connected')
         if connected:
-            code = connected['exit']['city_code']
-            if code['country_code'] == country and code['city_code'] == city:
-                return connected['exit']
+            exit_info = connected['exit']
+            if exit_info['country_code'] == country and exit_info['city_code'] == city:
+                return exit_info
 
 
 def main():

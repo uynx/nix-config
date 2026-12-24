@@ -51,6 +51,12 @@
         delete table inet obscura-lockdown
 
         table inet obscura-lockdown {
+          # Obscura drops incoming flows without its mark, which forces Tailscale onto a slow relay.
+          chain tailscale-ingress {
+            type filter hook prerouting priority mangle - 5; policy accept;
+            iifname != { "obscuravpn", "tailscale0" } udp dport 41641 meta mark set 0x6f627363
+          }
+
           chain egress {
             type filter hook postrouting priority filter + 10; policy drop;
 

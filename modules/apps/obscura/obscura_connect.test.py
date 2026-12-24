@@ -74,10 +74,10 @@ class ObscuraConnectTest(unittest.TestCase):
                 {'Ok': {'version': 'v1', 'vpnStatus': {'connecting': {}}}},
                 {'Ok': {'version': 'v2', 'vpnStatus': {'connected': {'exit': {
                     'id': 'mullvad-us-atl-wg-1', 'city_name': 'Atlanta, GA',
-                    'city_code': {'country_code': 'us', 'city_code': 'atl'}}}}}},
+                    'country_code': 'us', 'city_code': 'atl'}}}}},
                 {'Ok': {'version': 'v3', 'vpnStatus': {'connected': {'exit': {
                     'id': 'mullvad-us-dal-wg-402', 'city_name': 'Dallas, TX',
-                    'city_code': {'country_code': 'us', 'city_code': 'dal'}}}}}},
+                    'country_code': 'us', 'city_code': 'dal'}}}}},
             ])
             exit_info = mod.connect_city('us', 'dal', (str(sock),))
             thread.join(timeout=5)
