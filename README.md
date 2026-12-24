@@ -82,12 +82,12 @@ A few host lines are single modules instead of bundles, because a bundle around 
 
 On aarch64, apps with no stable ARM build run their official x86_64 release under FEX. They get registered in `x86Apps` (`apps/x86-emu/`), which emits a launcher into the Steam runner's FEX container with a per-app home under `~/.local/share/x86-apps/`, so this needs the `fex` runner on that host.
 
-`asahi` runs on Asahi's kernel or Aurora Silicon's, chosen by `modules/hosts/asahi/platform`. `aurora on` and `aurora off` flip that file, rebuild and reboot; Steam comes with Aurora. `aurora sleep on` adds deep sleep after 20 idle minutes on battery with the lid closed. If Aurora's boot file does not start:
+`asahi` runs Aurora Silicon's kernel, drivers and second boot stage; its first boot stage is still Asahi's. `aurora sleep on` and `aurora sleep off` flip `modules/hosts/asahi/platform`, rebuild and reboot: on adds deep sleep after 20 idle minutes on battery with the lid closed. If a new boot file does not start:
 
 1. Hold the power button until the startup options appear and pick macOS.
 2. In Terminal: `diskutil list internal`, find the 500 MB `EFI` partition named `EFI - NIXOS`, then `sudo diskutil mount <that identifier, such as disk0s4>`.
 3. `cp "/Volumes/EFI - NIXOS/m1n1/boot.bin.asahi" "/Volumes/EFI - NIXOS/m1n1/boot.bin"`, then `diskutil unmount "/Volumes/EFI - NIXOS"`.
-4. Restart into NixOS, pick the entry before the newest in the boot menu, and run `aurora off`.
+4. Restart and pick an entry with an Asahi kernel (2026-12-22 or older) in the boot menu. The menu keeps 10 entries, so this stops working once they are gone.
 
 Docker on `asahi` starts on demand and needs `sudo`. A build assertion in `system/user.nix` refuses any user in the `docker` or `libvirtd` group.
 
@@ -114,7 +114,7 @@ reposync         # pull/sync ~/dotfiles, ~/ai_memory and ~/nix-config
 
 `reb` targets the machine's own hostname on Linux and `darwin` on macOS, and drives `nh os` or `nh darwin` to match, though passing a host name overrides it. The hostname doubles as the flake attribute on every NixOS host here, which is why that needs no per-host branch. Both commands are assembled per host, so `update` runs the pin updaters this host installed and `reb` runs its post-switch hooks, and neither one names a component this host might not have. `nix fmt` formats the tree with nixfmt, and `statix check .` should report nothing.
 
-Rebuilds need `--impure`, which `reb` passes, because the Asahi firmware directory has to stay a real path and the AI skills are read out of a working copy. `modules/hardware/asahi.nix` has the details.
+Rebuilds need `--impure`, which `reb` passes, because the AI skills are read out of a working copy.
 
 ## Fresh install
 

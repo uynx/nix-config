@@ -208,9 +208,8 @@ mkdir -p /boot && mount --bind /mnt/boot /boot
 `cryptsetup` fails with `Nothing to read on input` and writes nothing; run them
 at the console, or suspend the agent with `Ctrl+Z` and `fg` back.
 
-The bind mount exists because `peripheralFirmwareDirectory = /boot/vendorfw` in
-`modules/hardware/asahi.nix` is a path literal read at eval time, and the live
-image has no `/boot`. Without it `nixos-install` dies before building anything.
+The `/boot` bind mount dates from the Asahi module, which read the firmware there
+during evaluation. The Aurora module does not read it.
 
 ### Swap
 
@@ -251,8 +250,8 @@ UUIDs, which change on every reformat. `nixos-generate-config` writes the
 `boot.initrd.luks.devices.cryptroot` entry itself.
 
 The generated `boot.initrd.availableKernelModules` is nearly empty (`usb_storage`,
-`sdhci_pci`). Leave it: the option merges with the Asahi set from
-`apple-silicon-support`, and the built initrd carries `hid-apple` and both
+`sdhci_pci`). Leave it: the option merges with the set from
+Aurora's `hardware` module, and the built initrd carries `hid-apple` and both
 `spi-hid-apple` modules, so the internal keyboard works at the passphrase
 prompt.
 

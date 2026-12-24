@@ -22,8 +22,6 @@
     {
       imports = [ aurora.nixosModules.hardware ];
 
-      hardware.asahi.enable = lib.mkForce false;
-
       aurora.hardware.substituter.enable = false;
       environment.systemPackages = [ minimal.pkgs.aurora-diag ];
 
@@ -97,8 +95,6 @@
               ExecStart = "${pkgs.systemd}/bin/systemctl restart aurora-kbd-light.service";
             };
           };
-          # Aurora waits for the GPU itself, and its display node has another path.
-          display-manager.preStart = lib.mkForce "";
         };
       };
 

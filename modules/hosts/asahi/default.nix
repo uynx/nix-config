@@ -21,22 +21,15 @@
       )
       android
 
-      # The `aurora` command flips ./platform between asahi, aurora and aurora-sleep, then rebuilds and reboots.
+      hardwareAurora
+      # `aurora sleep on|off` flips ./platform, then rebuilds and reboots.
       {
-        imports =
-          {
-            asahi = [ ];
-            aurora = [ hardwareAurora ];
-            aurora-sleep = [
-              hardwareAurora
-              hardwareAuroraSleep
-            ];
-          }
-          .${builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ./platform)};
+        imports = inputs.nixpkgs.lib.optional (
+          builtins.replaceStrings [ "\n" ] [ "" ] (builtins.readFile ./platform) == "aurora-sleep"
+        ) hardwareAuroraSleep;
       }
 
       ./_hardware-configuration.nix
-      inputs.nixos-apple-silicon.nixosModules.apple-silicon-support
 
       {
         networking.hostName = "asahi";
@@ -49,62 +42,15 @@
           iptables -A nixos-fw -p tcp -s 192.168.0.0/16 --dport 5227 -j nixos-fw-accept
         '';
       }
-      # Drop j314 lookahead latency, remove uclamp=128/duplicate module-rt, and grant SCHED_FIFO without rtkit boot race.
+      # Grant the audio units SCHED_FIFO without the rtkit boot race.
       (
         let
           rtLimits = {
             LimitRTPRIO = 88;
             LimitNICE = -15;
           };
-          oldRtBlock = ''
-            # Clamp util to keep Pipewire on ecores
-            context.modules = [
-            	{ name = libpipewire-module-rt
-                    args = {
-                        nice.level    = -11
-                        #rt.prio      = 88
-                        #rt.time.soft = -1
-                        #rt.time.hard = -1
-                        uclamp.min = 0
-                        uclamp.max = 128
-                    }
-                    flags = [ ifexists nofail ]
-                }
-            ]'';
-          pwRtArgs = ''
-            module.rt.args = {
-                rt.time.soft = 2000000
-                rt.time.hard = 2000000
-            }'';
-          wpRtArgs = ''
-            module.rt.args = {
-                nice.level   = -11
-                rt.prio      = 88
-                rt.time.soft = 2000000
-                rt.time.hard = 2000000
-            }'';
         in
         {
-          nixpkgs.overlays = [
-            (final: prev: {
-              asahi-audio = prev.asahi-audio.overrideAttrs (old: {
-                postInstall = (old.postInstall or "") + ''
-                  substituteInPlace "$out/share/asahi-audio/j314/graph.json" \
-                    --replace-fail '"sla_0": 5.0,' '"sla_0": 0.0,' \
-                    --replace-fail '"sla": 5.0,' '"sla": 0.250,'
-                  for f in \
-                    "$out/share/pipewire/pipewire.conf.d/99-asahi.conf" \
-                    "$out/share/pipewire/pipewire-pulse.conf.d/99-asahi.conf"; do
-                    substituteInPlace "$f" \
-                      --replace-fail 'default.clock.rate = 48000' $'default.clock.rate = 48000\n\tdefault.clock.max-quantum = 1024' \
-                      --replace-fail ${final.lib.escapeShellArg oldRtBlock} ${final.lib.escapeShellArg pwRtArgs}
-                  done
-                  substituteInPlace "$out/share/wireplumber/wireplumber.conf.d/99-asahi.conf" \
-                    --replace-fail ${final.lib.escapeShellArg oldRtBlock} ${final.lib.escapeShellArg wpRtArgs}
-                '';
-              });
-            })
-          ];
           # Hard cap on user@1000 lets the three audio units raise soft limits while other user processes stay at 0.
           systemd.services."user@1000" = {
             overrideStrategy = "asDropin";
@@ -177,36 +123,19 @@
           set -l now (string trim < $file)
           set -l want
           switch "$argv"
-              case on
+              case 'sleep on'
+                  set want aurora-sleep
+              case 'sleep off'
                   set want aurora
-              case off
-                  set want asahi
-              case 'sleep on' 'sleep off'
-                  if test $now = asahi
-                      echo "Sleep needs Aurora. Run aurora on first."
-                      return 1
-                  end
-                  set want (test "$argv" = 'sleep on'; and echo aurora-sleep; or echo aurora)
               case '*'
-                  echo "aurora on         use Aurora's kernel and boot file"
-                  echo "aurora off        go back to Asahi"
-                  echo "aurora sleep on   also sleep after 20 idle minutes on battery with the lid closed"
-                  echo "aurora sleep off  stay on Aurora without sleep"
+                  echo "aurora sleep on   sleep after 20 idle minutes on battery with the lid closed"
+                  echo "aurora sleep off  never sleep"
                   echo "Each one rebuilds and restarts. This Mac is set to $now."
                   return
           end
           if test $now = $want
               echo "Already set to $want."
               return
-          end
-          if test $now = asahi
-              sudo cp /boot/m1n1/boot.bin /boot/m1n1/boot.bin.asahi
-              and sudo cmp /boot/m1n1/boot.bin /boot/m1n1/boot.bin.asahi
-              and sync
-              or begin
-                  echo "Could not back up the boot file. Nothing was changed."
-                  return 1
-              end
           end
           echo $want > $file
           reb restart

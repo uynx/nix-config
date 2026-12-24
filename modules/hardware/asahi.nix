@@ -1,11 +1,5 @@
 _: {
   flake.nixosModules.hardwareAsahi = { lib, ... }: {
-    hardware.asahi = {
-      enable = true;
-      # A real path, not a string: read at build time, hence rebuilds needing --impure.
-      peripheralFirmwareDirectory = /boot/vendorfw;
-    };
-
     boot = {
       loader.systemd-boot = {
         enable = true;
@@ -42,12 +36,9 @@ _: {
     systemd = {
       tmpfiles.rules = [ "w /sys/module/zswap/parameters/compressor - - - - zstd" ];
 
-      services.display-manager = {
-        preStart = "until [ -e /dev/dri/by-path/platform-soc:display-subsystem-card ]; do sleep 0.2; done";
-        serviceConfig.TimeoutStartSec = "60s";
-      };
+      services.display-manager.serviceConfig.TimeoutStartSec = "60s";
 
-      # apple-drm cannot suspend; every attempt wedges the machine - do not re-enable
+      # Without the apple_sep driver that hardwareAuroraSleep loads, deep sleep resets the Mac.
       sleep.settings.Sleep.AllowSuspend = false;
 
       settings.Manager.RuntimeWatchdogSec = "2min";
