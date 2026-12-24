@@ -7,16 +7,6 @@
       {
         nixpkgs.overlays = [
           (_: prev: {
-            noctalia = prev.noctalia.overrideAttrs (
-              old:
-              let
-                patch = ./. + "/noctalia-${old.version}.patch";
-              in
-              {
-                # A noctalia bump without a matching patch drops the lock keyboard and keyboard brightness slider instead of failing the build.
-                patches = (old.patches or [ ]) ++ prev.lib.optional (builtins.pathExists patch) patch;
-              }
-            );
             wvkbd = prev.wvkbd.overrideAttrs (
               old:
               let

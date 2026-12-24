@@ -123,7 +123,7 @@
       {
         boot.binfmt.emulatedSystems = [ "x86_64-linux" ];
 
-        # Needed before the switch to Aurora, or its kernel compiles here.
+        # Without this Aurora's kernel compiles here.
         nix.settings = {
           substituters = [ "https://pkgs.aurorasilicon.org/nixos-aurora/cache" ];
           trusted-public-keys = [ "aurora-nixos-1:ZxmPNEWsrzgXai+W+dlTE8cachb1xaatfXKK8X8go14=" ];
@@ -142,6 +142,15 @@
         home-manager.users.${self.lib.user.name}.home.sessionVariables.GSK_RENDERER = "gl";
       }
       { home-manager.users.${self.lib.user.name}.imports = [ self.homeModules.braveVpnTz ]; }
+      {
+        home-manager.users.${self.lib.user.name} =
+          { config, ... }:
+          {
+            # Noctalia merges its folder's *.toml alphabetically, so this must sort after config.toml.
+            xdg.configFile."noctalia/host.toml".source =
+              config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix-config/modules/apps/noctalia/asahi.toml";
+          };
+      }
       {
         # Inside the box root's files look unowned, and ssh then refuses these two includes.
         programs.ssh.systemd-ssh-proxy.enable = false;

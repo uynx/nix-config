@@ -102,7 +102,30 @@
         };
       };
 
+      # The hwmon number changes between boots, and noctalia needs one exact path.
+      services.udev.extraRules = ''
+        ACTION=="add|change", SUBSYSTEM=="hwmon", ATTR{name}=="macsmc_hwmon", RUN+="${pkgs.coreutils}/bin/ln -sfn /sys%p /run/macsmc-hwmon"
+      '';
+
       home-manager.users.${self.lib.user.name} = {
+        home.packages = [
+          (pkgs.writeShellApplication {
+            name = "auto-brightness";
+            runtimeInputs = [
+              pkgs.libnotify
+              pkgs.ripgrep
+            ];
+            text = ''
+              if rg -q '^Enabled=false' ${autoBrightness}; then
+                state=true text=on
+              else
+                state=false text=off
+              fi
+              printf '[General]\nEnabled=%s\n' "$state" > ${autoBrightness}
+              notify-send "Automatic brightness is $text"
+            '';
+          })
+        ];
         programs.chromium.package = lib.mkForce (
           pkgs.callPackage "${self}/modules/apps/brave-origin/_brave-origin.nix" { auroraVideo = true; }
         );
