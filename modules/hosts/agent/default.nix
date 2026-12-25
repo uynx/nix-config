@@ -156,6 +156,11 @@ in
                     executable = true;
                   };
                   ".local/share/applications/kalshi-dashboard.desktop".text = kalshiDesktop;
+                  # Under worker load the mail scan outlasts its 300 s limit without this.
+                  ".config/systemd/user/app-org.chromium.Chromium-.scope.d/cpu.conf".text = ''
+                    [Scope]
+                    CPUWeight=2000
+                  '';
                 };
 
                 activation.plainLoginKeyring = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
