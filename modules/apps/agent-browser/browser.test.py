@@ -11,7 +11,7 @@ STUBS = {
     'ip': '#!/bin/sh\nif [ "$1" = link ]; then [ "$VPN" = on ]; exit; fi\nshift 3\nNETNS=1 exec "$@"\n',
     'wg': '#!/bin/sh\nprintf "key\\t%s\\n" "$HS"\n',
     'runuser': '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n',
-    'systemctl': '#!/bin/sh\necho "systemctl $*" >> "$TRACE"\n',
+    'systemctl': '#!/bin/sh\necho "systemctl $*" >> "$TRACE"\n[ "$2" != is-active ] || [ "$4" = "$ACTIVE" ]\n',
     'flock': '#!/bin/sh\necho "flock $*" >> "$TRACE"\n',
     'python3': '#!/bin/sh\necho "python3 netns=${NETNS:-0} $*" >> "$TRACE"\n',
 }
@@ -31,9 +31,9 @@ def wrapper(name, env):
         return (root / 'trace').read_text().splitlines()
 
 
-def browse(vpn, handshake_age):
+def browse(vpn, handshake_age, active=''):
     return wrapper('assistant-browser', {
-        'VPN': vpn, 'HS': str(int(time.time()) - handshake_age if handshake_age is not None else 0)})
+        'VPN': vpn, 'ACTIVE': active, 'HS': str(int(time.time()) - handshake_age if handshake_age is not None else 0)})
 
 
 def install(root, *triples):
@@ -79,6 +79,11 @@ class InstallExtensionsTest(unittest.TestCase):
 
 
 class BrowserRouteTest(unittest.TestCase):
+    def test_a_running_browser_is_not_waited_on(self):
+        for vpn, unit in (('on', 'personal-assistant-browser-direct'), ('off', 'personal-assistant-browser')):
+            trace = browse(vpn, 30, unit)
+            self.assertFalse([line for line in trace if line.startswith('flock')], trace)
+
     def test_live_tunnel_and_host_vpn_off_uses_the_tunnel(self):
         trace = browse('off', 30)
         self.assertIn('systemctl --user start personal-assistant-browser', trace)
@@ -95,8 +100,8 @@ class BrowserRouteTest(unittest.TestCase):
                               ('off', 'personal-assistant-browser-direct', 'personal-assistant-browser')):
             trace = browse(vpn, 30)
             stop, start = trace.index(f'systemctl --user stop {old}'), trace.index(f'systemctl --user start {new}')
-            self.assertTrue(trace[stop + 1].startswith('flock -w 60 '))
-            self.assertEqual(start, stop + 2)
+            self.assertTrue(trace[stop + 2].startswith('flock -w 60 '))
+            self.assertEqual(start, stop + 3)
 
     def test_dead_tunnel_goes_direct(self):
         for age in (1000, None):

@@ -58,12 +58,13 @@
         # The browser tunnel is used only while the host VPN is down and the tunnel handshook in the last 3 minutes.
         if ${pkgs.iproute2}/bin/ip link show obscuravpn >/dev/null 2>&1 || [ $(( $(${pkgs.coreutils}/bin/date +%s) - ''${hs:-0} )) -gt 180 ]; then
           ${pkgs.systemd}/bin/systemctl --user stop personal-assistant-browser
-          ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${pkgs.coreutils}/bin/true
+          # A running target holds the lock itself, so waiting on it would only burn the minute.
+          ${pkgs.systemd}/bin/systemctl --user is-active -q personal-assistant-browser-direct || ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${pkgs.coreutils}/bin/true
           ${pkgs.systemd}/bin/systemctl --user start personal-assistant-browser-direct
           exec ${python}/bin/python3 "$ab" "$@"
         fi
         ${pkgs.systemd}/bin/systemctl --user stop personal-assistant-browser-direct
-        ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${pkgs.coreutils}/bin/true
+        ${pkgs.systemd}/bin/systemctl --user is-active -q personal-assistant-browser || ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${pkgs.coreutils}/bin/true
         ${pkgs.systemd}/bin/systemctl --user start personal-assistant-browser
         exec /run/wrappers/bin/sudo -E ${pkgs.iproute2}/bin/ip netns exec assistant-browser ${pkgs.util-linux}/bin/runuser --preserve-environment -u ${user} -- ${python}/bin/python3 "$ab" "$@"
       '';
