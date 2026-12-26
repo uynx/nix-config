@@ -62,6 +62,9 @@
         stress-ng
       ];
 
+      # The weekly fstrim skips free pieces under this SSD's 4.7 MB discard size, which is nearly all of them.
+      fileSystems."/".options = [ "discard" ];
+
       swapDevices = [
         {
           device = "/swapfile";

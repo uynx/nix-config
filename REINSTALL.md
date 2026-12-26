@@ -409,8 +409,9 @@ cp /mnt/etc/nixos/hardware-configuration.nix \
 Before committing, check the new file:
 
 * **Re-add** `boot.initrd.luks.devices."cryptroot".allowDiscards = true;` — the
-  generated file drops it, and without it LUKS blocks discards, the weekly
-  `fstrim` does nothing, and writes slow as the drive fills. The cost is that
+  generated file drops it, and without it LUKS blocks the discards that
+  `modules/hardware/x86.nix` turns on for `/`, the SSD runs out of blocks it
+  knows are free, and writes stall for seconds. The cost is that
   someone holding the disk can see how much of it is in use.
 * **`availableKernelModules` must include `xhci_pci` and `usbhid`.** Every
   keyboard here is USB; a passphrase prompt that cannot read one is
