@@ -12,7 +12,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `darwin` | the same MacBook under macOS | `MacBook-Pro` |
 | `arm` | generic 4 KiB-page aarch64 desktop (Danush's Snapdragon layout), niri, `self.lib.gaming "fex"` | `arm` |
 | `waydroid` | Android-in-a-VM guest | `waydroid` |
-| `iso` / `iso-x86` | installer images, aarch64 and x86_64 (embed `REINSTALL.md`) | none |
+| `iso-x86` | x86_64 installer image (embeds `REINSTALL.md`) | none |
 
 `asahi`, `x86` and `agent` all start from the `standard` bundle, so anything added to a shared module lands on all of them at once, which is why it's worth checking what else uses a module before editing it.
 

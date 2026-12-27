@@ -5,10 +5,6 @@
     nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1.*";
     nixpkgs-stable.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.05-chilled/*";
     determinate.url = "https://flakehub.com/f/DeterminateSystems/determinate/*";
-    nixos-apple-silicon = {
-      url = "github:nix-community/nixos-apple-silicon/main";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # Keeps its own nixpkgs, so its kernel and Mesa come from its cache.
     nixos-aurora = {
       url = "github:aurora-silicon/nixos-aurora/4390934651b0694cf748ddd2f12d701e6f34f462";

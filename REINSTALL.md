@@ -39,27 +39,12 @@ Then, while this machine still works:
 * **Full** — macOS is reinstalled too, which destroys p3, p4 and the root. Do
   every step, in order.
 
-## 3. Build the Asahi installer stick
+## 3. Installer stick
 
-The flake has no `linux-builder` and no `extra-platforms`, so the `aarch64-linux`
-ISO **cannot be built on the Mac** — build it from the running NixOS install,
-before wiping it.
-
-```bash
-cd ~/nix-config
-nix build .#nixosConfigurations.iso.config.system.build.isoImage --impure
-sudo dd if=result/iso/*.iso of=/dev/sdX bs=4M status=progress oflag=sync
-```
-
-**This image has only been booted in QEMU.** Keep a stock Asahi ISO on a second
-stick; if the custom one fails, boot the stock one and run Determinate's
-installer in its live environment. That costs only faster eval and the
-preconfigured substituters.
-
-The image carries `claude`, `vim`, `git`, `gh`, `bw`, `rg` and `fd`, so the
-install can be driven from an agent session. It has no browser, so Claude Code
-and `gh` both log in with the paste-a-code flow on a phone, and no `~/dotfiles`,
-so the session runs without `CLAUDE.md` or skills until that is cloned.
+The custom `iso` host for `aarch64-linux` was removed along with the top-level
+`nixos-apple-silicon` input. Reinstall the MacBook with Aurora's installer (or
+a stock Asahi ISO as a fallback), then continue with Determinate's installer in
+the live environment if needed.
 
 ## 4. The macOS stick (fallback only)
 
