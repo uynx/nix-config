@@ -79,7 +79,7 @@
           or return 1
 
           set -x QEMU_OPTS "-device virtio-gpu-gl-pci,xres=$size[1],yres=$size[2] -display gtk,gl=on,show-menubar=off -full-screen"
-          ${pkgs.util-linux}/bin/flock -n $state/launch.lock nix run ~/nix-config#nixosConfigurations.waydroid.config.system.build.vm
+          ${pkgs.util-linux}/bin/flock -n $state/launch.lock ${self.nixosConfigurations.waydroid.config.system.build.vm}/bin/run-waydroid-vm
         '';
       };
     };
