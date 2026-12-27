@@ -20,6 +20,7 @@
           zstandard
           safetensors
         ];
+        pythonRemoveDeps = [ "nvidia-cublas-cu12" ];
         # The loader checks its prebuilt .so files against pinned SHA-256s, so nothing may rewrite them.
         dontStrip = true;
         dontPatchELF = true;
