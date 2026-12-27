@@ -157,8 +157,14 @@
       };
       lua.enable = true;
       python.enable = true;
-      typescript.enable = true;
-      tsx.enable = true;
+      typescript = {
+        enable = true;
+        lsp.servers = [ "typescript-go" ];
+      };
+      tsx = {
+        enable = true;
+        lsp.servers = [ "typescript-go" ];
+      };
       html.enable = true;
       css.enable = true;
       scss = {
@@ -171,6 +177,14 @@
       markdown.enable = true;
       bash.enable = true;
       rust.enable = true;
+      clang.enable = true;
+      java.enable = true;
+      ruby = {
+        enable = true;
+        lsp.servers = [ "ruby-lsp" ];
+      };
+      ocaml.enable = true;
+      haskell.enable = true;
       tex.enable = true;
       r.enable = true;
     };
