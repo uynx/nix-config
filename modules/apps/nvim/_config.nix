@@ -166,7 +166,6 @@
         lsp.servers = [ "vscode-css-language-server" ];
       };
       svelte.enable = true;
-      vue.enable = true;
       typst.enable = true;
       json.enable = true;
       markdown.enable = true;
