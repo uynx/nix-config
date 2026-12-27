@@ -95,6 +95,7 @@
             CPUWeight = 1000;
             MemorySwapMax = 0;
           };
+          Install.WantedBy = [ "default.target" ];
         };
         services.minecraft-playit = {
           Unit = {
