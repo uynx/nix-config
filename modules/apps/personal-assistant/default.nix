@@ -154,6 +154,21 @@
               ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-weeklyreview.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/weekly-review.md)\" >> %h/.local/state/personal-assistant/weekly-review.log 2>&1'";
             };
           };
+          personal-assistant-familyparity = {
+            Unit.Description = "Move the week's useful setup changes to the family repos";
+            Unit.X-SwitchMethod = "keep-old";
+            Service = {
+              Type = "oneshot";
+              WorkingDirectory = "${assistantRoot}";
+              Environment = environment ++ [
+                "ONCE_WAIT_HOURS=7"
+                "ONCE_ALARM=personal-assistant-familyparity"
+              ];
+              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
+              TimeoutStartSec = "10h";
+              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-familyparity.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/family-parity.md)\" >> %h/.local/state/personal-assistant/family-parity.log 2>&1'";
+            };
+          };
           personal-assistant-rundown = {
             Unit.Description = "Text Brandon the morning rundown: money, overnight queue, Rust port, downloads, what is due";
             Unit.X-SwitchMethod = "keep-old";
@@ -302,6 +317,15 @@
             Unit.Description = "Weekly repeated-request review, Sunday 6 PM Eastern";
             Timer = {
               OnCalendar = "Sun *-*-* 18:00:00 America/New_York";
+              Persistent = true;
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
+          personal-assistant-familyparity = {
+            Unit.ConditionPathExists = paused;
+            Unit.Description = "Weekly family parity pass, Saturday 9 AM Eastern";
+            Timer = {
+              OnCalendar = "Sat *-*-* 09:00:00 America/New_York";
               Persistent = true;
             };
             Install.WantedBy = [ "timers.target" ];
