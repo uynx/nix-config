@@ -148,6 +148,13 @@ nix shell nixpkgs#gh nixpkgs#git nixpkgs#gptfdisk nixpkgs#cryptsetup nixpkgs#dos
 lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTLABEL,MOUNTPOINTS /dev/nvme0n1
 ```
 
+Claude Code is optional and needs its own command, because its license is not a
+free one. Run it in the same shell, then start `claude`:
+
+```bash
+NIXPKGS_ALLOW_UNFREE=1 nix shell --impure nixpkgs#claude-code
+```
+
 `/` must be on the large `btrfs` partition. Partition numbers change between
 installs, so the commands look them up. Never touch `iBootSystemContainer`,
 `RecoveryOSContainer`, the other `apfs` partitions or the `vfat` one: that is the
