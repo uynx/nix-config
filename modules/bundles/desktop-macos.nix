@@ -11,6 +11,7 @@ in
         launchersMacos
         sketchybar
         jankyborders
+        screenCorners
         desktoppr
         duti
       ];
