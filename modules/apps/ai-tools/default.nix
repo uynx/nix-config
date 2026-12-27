@@ -64,8 +64,41 @@
           ${shellFns.jqWrite}
           ${shellFns.report}
 
+          github_asset() {
+            fetch "https://api.github.com/repos/$1/releases/tags/v$2" \
+              | jq --arg f "$3" '{ "aarch64-darwin": (.assets[] | select(.name == $f) | .digest) }'
+          }
+
+          # Prints { "<system>": "<hash>" }. Grok publishes no checksums, so it alone is downloaded.
+          hashes() {
+            case "$1" in
+              claude-code)
+                fetch "https://downloads.claude.ai/claude-code-releases/$2/manifest.json" | jq '.platforms | {
+                  "aarch64-linux": ."linux-arm64", "x86_64-linux": ."linux-x64", "aarch64-darwin": ."darwin-arm64"
+                } | map_values("sha256:" + .checksum)'
+                ;;
+              codex)
+                for p in linux-arm64 linux-x64 darwin-arm64; do
+                  fetch "https://registry.npmjs.org/@openai/codex/$2-$p"
+                done | jq -s '{
+                  "aarch64-linux": .[0], "x86_64-linux": .[1], "aarch64-darwin": .[2]
+                } | map_values(.dist.integrity)'
+                ;;
+              grok)
+                for p in linux-aarch64 linux-x86_64 macos-aarch64; do
+                  sri "https://x.ai/cli/grok-$2-$p" || return 1
+                done | jq -Rn '[inputs] | {
+                  "aarch64-linux": .[0], "x86_64-linux": .[1], "aarch64-darwin": .[2]
+                }'
+                ;;
+              antigravity-cli) jq '{ "aarch64-darwin": ("sha512:" + .sha512) }' <<<"$agy" ;;
+              opencode) github_asset anomalyco/opencode "$2" opencode-darwin-arm64.zip ;;
+              t3-code) github_asset pingdotgg/t3code "$2" "T3-Code-$2-arm64.zip" ;;
+            esac
+          }
+
           bump() {
-            name=$1 latest=$2 url_arm=$3 url_x86=$4
+            name=$1 latest=$2
 
             if [ -z "$latest" ] || [ "$latest" = null ]; then
               printf '%-16s SKIPPED (lookup failed)\n' "$name"
@@ -79,12 +112,13 @@
             fi
 
             if [ "$current" != "$latest" ]; then
-              if ! hash_arm=$(sri "$url_arm") || ! hash_x86=$(sri "$url_x86"); then
-                printf '%-16s SKIPPED (prefetch failed)\n' "$name"
+              if ! new=$(hashes "$name" "$latest") || ! jq -e 'length > 0 and all(.[];
+                test("^sha(256:[0-9a-f]{64}|512:[0-9a-f]{128}|256-.{43}=|512-.{86}==)$"))' <<<"$new" >/dev/null; then
+                printf '%-16s SKIPPED (no usable hash)\n' "$name"
                 return 1
               fi
-              jq_write "$file" --arg n "$name" --arg v "$latest" --arg a "$hash_arm" --arg x "$hash_x86" \
-                '.[$n] = { version: $v, hash: { "aarch64-linux": $a, "x86_64-linux": $x } }' "$file"
+              jq_write "$file" --arg n "$name" --arg v "$latest" --argjson h "$new" \
+                '.[$n] = { version: $v, hash: $h }' "$file"
             fi
             report "$name" "$current" "$latest"
           }
@@ -93,20 +127,24 @@
             bump "$@" || skipped=$((skipped + 1))
           }
 
+          github_latest() {
+            fetch "https://api.github.com/repos/$1/releases/latest" | jq -r '.tag_name | ltrimstr("v")' || true
+          }
+
           if [ -z "$missingOnly" ]; then
-            claude=$(fetch https://downloads.claude.ai/claude-code-releases/latest | tr -d '[:space:]' || true)
-            try_bump claude-code "$claude" \
-              "https://downloads.claude.ai/claude-code-releases/$claude/linux-arm64/claude" \
-              "https://downloads.claude.ai/claude-code-releases/$claude/linux-x64/claude"
+            try_bump claude-code "$(fetch https://downloads.claude.ai/claude-code-releases/latest | tr -d '[:space:]' || true)"
+            try_bump codex "$(fetch https://registry.npmjs.org/@openai/codex/latest | jq -r '.version' || true)"
+            try_bump grok "$(fetch https://x.ai/cli/stable | tr -d '[:space:]' || true)"
+            agy=$(fetch https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/darwin_arm64.json || true)
+            try_bump antigravity-cli "$(jq -r '.url | split("/")[5]' <<<"$agy" || true)"
+            try_bump opencode "$(github_latest anomalyco/opencode)"
+            try_bump t3-code "$(github_latest pingdotgg/t3code)"
 
-            codex=$(fetch https://registry.npmjs.org/@openai/codex/latest | jq -r '.version' || true)
-            try_bump codex "$codex" \
-              "https://registry.npmjs.org/@openai/codex/-/codex-$codex-linux-arm64.tgz" \
-              "https://registry.npmjs.org/@openai/codex/-/codex-$codex-linux-x64.tgz"
-
-            grok=$(fetch https://x.ai/cli/stable | tr -d '[:space:]' || true)
-            try_bump grok "$grok" "https://x.ai/cli/grok-$grok-linux-aarch64" \
-              "https://x.ai/cli/grok-$grok-linux-x86_64"
+            if [ "$(uname)" = Darwin ]; then
+              rm -f "$sk"
+              [ "$skipped" -eq 0 ] || echo "$skipped not updated this run — rerun to retry."
+              exit 0
+            fi
 
             echo
             echo 'rolling (takes effect now, no rebuild):'
@@ -221,7 +259,7 @@
     in
     {
       home = {
-        packages = lib.optional isLinux update-ai-clis;
+        packages = [ update-ai-clis ];
 
         sessionVariables = {
           DISABLE_AUTOUPDATER = "1";
@@ -292,7 +330,7 @@
             )
           );
           codexHookTrust = lib.hm.dag.entryAfter [ "aiSettings" ] ''
-            PATH="$PATH:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin:/opt/homebrew/bin"
+            PATH="$PATH:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin"
             if command -v codex >/dev/null && [ -x "${dotfiles}/hooks/codex-hook-trust" ]; then
               # At boot Codex can take 20 s to not answer, and the login screen waits for this script.
               "${dotfiles}/hooks/codex-hook-trust" >/dev/null 2>&1 &
@@ -306,6 +344,6 @@
         };
       };
 
-      shellHooks.update = lib.optional isLinux "update-ai-clis";
+      shellHooks.update = [ "update-ai-clis" ];
     };
 }

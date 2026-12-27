@@ -71,8 +71,8 @@ Adding or removing a component is one line in `modules/hosts/<host>/default.nix`
 | `secrets` | sops (age), rage, Bitwarden, Ente Auth | Bitwarden, Ente Auth, sops/passwords (needs its own key in `.sops.yaml`) |
 | `cloud` | rclone gdrive + crypt mount (pulls `sops` itself) | needs its own secrets |
 | `privacy` | obscura VPN + egress lockdown + `vpn` | `obscura-vpn` cask, no `vpn` |
-| `ai` | every AI CLI, shared skills/AGENTS.md, dictation | Homebrew CLIs + desktop apps |
-| `prismlauncher` | Prism Launcher (Minecraft) | cask prismlauncher |
+| `ai` | every AI CLI, shared skills/AGENTS.md, dictation | yes, plus the T3 Code desktop app; no dictation |
+| `prismlauncher` | Prism Launcher (Minecraft) | yes |
 | `roblox` | Roblox client | cask roblox |
 | `android` | Waydroid launcher and image updater; the VM itself is `apps/waydroid/vm.nix` (aarch64 only, gated inside the module) | no |
 
@@ -95,7 +95,9 @@ Every bundle needs `homeManagerBase` on either platform, since it carries the Ho
 
 On `asahi`, Claude Code, Codex, Grok, Antigravity and OpenCode run in a box (`agentBox.hide`) that hides the sops key, the SSH key file, the browser profiles and Bitwarden from them and everything they start. Git and SSH work through the SSH agent, `secretspec` runs outside the box, and `outside-box <command>` runs any other command outside. The box stops programs that read files looking for keys; it does not stop an agent that asks for `outside-box`. `sudo` does not work inside. `AGENT_BOX=off claude` (or any of the others) starts without it.
 
-On macOS the whole AI toolchain comes from Homebrew instead of pins (`claude-code`, `codex`, `grok-build`, `antigravity-cli`, `t3-code`, and the `opencode` formula), because the pins in `modules/apps/ai-tools/linux.nix` are aarch64-linux artifacts and the desktop apps come along with the casks anyway. On Linux, `update-ai-clis` bumps `pins.json` for `claude-code`, `codex` and `grok`, and rolls `agy`, `opencode` and `t3` into `~/.local/bin`. On the Mac, `greedyCasks` plus `onActivation.upgrade` keep the Homebrew casks current on every rebuild.
+The AI tools are pinned by hash in `modules/apps/ai-tools/pins.json`: `claude-code`, `codex` and `grok` for every machine, plus `antigravity-cli`, `opencode` and the T3 Code desktop app for the Mac. `update-ai-clis` runs as part of `update` and moves every pin to the vendor's newest release on either platform, and the next `reb` installs it. On Linux it also rolls `agy`, `opencode` and `t3` into `~/.local/bin`, which takes effect at once.
+
+Homebrew on the Mac keeps only what nixpkgs cannot provide there: Ente Auth, RustDesk, Streamlabs, Roblox, Obscura, BlackHole (a system audio driver) and OBS (the nixpkgs build has no virtual camera). `onActivation.cleanup` is `uninstall` and not `zap`, because `zap` also deletes the settings and logins of an app that leaves the list.
 
 ## The family configs
 

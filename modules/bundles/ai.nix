@@ -13,6 +13,7 @@ let
       aiToolsPinned
       dictate
     ];
+    homeDarwin = [ self.homeModules.aiToolsDarwin ];
     darwin = [ self.darwinModules.aiTools ];
   };
 in
