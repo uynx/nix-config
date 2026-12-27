@@ -7,7 +7,7 @@
     determinate.url = "https://flakehub.com/f/DeterminateSystems/determinate/*";
     # Keeps its own nixpkgs, so its kernel and Mesa come from its cache.
     nixos-aurora = {
-      url = "github:aurora-silicon/nixos-aurora/4390934651b0694cf748ddd2f12d701e6f34f462";
+      url = "github:aurora-silicon/nixos-aurora/13a5b03e770e3bd51beb3c3919c21cd64a90f99b";
       inputs.nuschtos-search.follows = "";
     };
     home-manager = {
