@@ -191,8 +191,9 @@ stdenv.mkDerivation {
   + lib.optionalString auroraVideo ''
     # Under OpenGL the video chip's colors come out wrong, and Brave's own Vulkan loader never looks in /run.
     --set-default VK_DRIVER_FILES /run/opengl-driver/share/vulkan/icd.d/aurora_icd.aarch64.json
+    # Vulkan turns WebGPU on, whose feature list identifies this GPU even under Strict fingerprinting.
     # Appended, since Brave keeps only the last feature list and the launchers pass their own.
-    --append-flags "--use-angle=vulkan --enable-features=BraveShowStrictFingerprintingMode,Vulkan,VaapiVideoDecoder,VaapiIgnoreDriverChecks,DefaultANGLEVulkan,VulkanFromANGLE,AcceleratedVideoEncoder,VaapiVideoEncoder"
+    --append-flags "--use-angle=vulkan --enable-features=BraveShowStrictFingerprintingMode,Vulkan,VaapiVideoDecoder,VaapiIgnoreDriverChecks,DefaultANGLEVulkan,VulkanFromANGLE,AcceleratedVideoEncoder,VaapiVideoEncoder --disable-features=WebGPUService"
   ''
   + ''
     )
