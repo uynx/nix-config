@@ -1,11 +1,21 @@
 { inputs, ... }:
 {
   flake.homeModules.paneru =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       imports = [ inputs.paneru.homeModules.paneru ];
 
-      services.paneru.enable = true;
+      services.paneru = {
+        enable = true;
+        package = inputs.paneru.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ./spring.patch ];
+        });
+      };
 
       launchd.agents.paneru.config = {
         AbandonProcessGroup = true;

@@ -1,0 +1,233 @@
+--- a/src/ecs/systems.rs	2026-12-27 16:39:41
++++ b/src/ecs/systems.rs	2026-12-27 17:03:55
+@@ -248,7 +248,7 @@
+     Without<LayoutStrip>,
+ >;
+ 
+-const ANIAMTE_SNAP_THRESHOLD: f32 = 5.0;
++const ANIAMTE_SNAP_THRESHOLD: f32 = 0.5;
+ const LOOP_MAX_TIMEOUT_FRAME_ACTIVE_MS: u32 = 16;
+ const LOOP_MAX_TIMEOUT_LOWPOWER_MS: u32 = 2000;
+ // Real events (input, IPC, workspace changes, ...) wake the pump immediately
+@@ -957,31 +957,68 @@
+     }
+ }
+ 
+-/// Upper bound on the timestep fed into [`ease_out_factor`].
+-///
+-/// When the event loop wakes from an idle sleep (up to 500ms, or 2s in low
+-/// power mode), `Time::delta_secs_f64()` reports the entire sleep duration on
+-/// the wakeup frame. Feeding that straight into the exponential decay would
+-/// consume almost the entire distance on Frame 0 and turn the animation into a
+-/// single-frame jump. Cap each frame's step to a 30fps tick (matching the
+-/// scroll integrator's `MAX_STEP_SECS`) so the wakeup frame steps smoothly.
++/// Upper bound on the timestep of one animation step.
+ const MAX_ANIMATION_STEP_SECS: f64 = 1.0 / 30.0;
+ 
+-/// Keep fractional progress between OS pixel writes. Rounding the integrator's
+-/// input every frame otherwise discards small steps and can stall indefinitely.
++/// Upper bound on each of an animation's first [`WAKE_FRAMES`] steps. Those
++/// frames can report the idle sleep before them as their delta, which would
++/// carry a window most of the way in one jump.
++const MAX_WAKE_STEP_SECS: f64 = 1.0 / 120.0;
++const WAKE_FRAMES: u8 = 2;
++
++/// Spring frequency per unit of `animation_speed`, so that the spring comes to
++/// rest in about the time an exponential decay at that rate would.
++const SPRING_RATE_SCALE: f64 = 2.0;
++
++/// Speed, in pixels per second, under which a window at its target is at rest.
++const ANIMATION_REST_SPEED: f32 = 30.0;
++
++/// A critically damped spring towards the target. The fractional position is
++/// kept between OS pixel writes, since rounding it every frame can stall.
+ #[derive(Default)]
+ pub(super) struct AnimationProgress {
+     precise: Vec2,
++    velocity: Vec2,
+     written: IVec2,
++    frames: u8,
+ }
+ 
+ impl AnimationProgress {
+-    fn step(&mut self, current: IVec2, target: IVec2, t: f32, reset: bool) -> (IVec2, bool) {
++    /// Advances by `delta` seconds at an `animation_speed` of `speed`.
++    #[allow(
++        clippy::cast_possible_truncation,
++        reason = "only sub-pixel precision is lost"
++    )]
++    fn step(
++        &mut self,
++        current: IVec2,
++        target: IVec2,
++        speed: f64,
++        delta: f64,
++        reset: bool,
++    ) -> (IVec2, bool) {
++        if reset {
++            self.velocity = Vec2::ZERO;
++            self.frames = 0;
++        }
+         if reset || self.written != current {
+             self.precise = current.as_vec2();
+         }
+-        self.precise = self.precise.lerp(target.as_vec2(), t);
+-        let finished = (target.as_vec2() - self.precise).length() <= ANIAMTE_SNAP_THRESHOLD;
++        let max_step = if self.frames < WAKE_FRAMES {
++            self.frames += 1;
++            MAX_WAKE_STEP_SECS
++        } else {
++            MAX_ANIMATION_STEP_SECS
++        };
++        let rate = (speed * SPRING_RATE_SCALE) as f32;
++        let delta = delta.min(max_step) as f32;
++        let decay = (-rate * delta).exp();
++        let offset = self.precise - target.as_vec2();
++        let drift = (self.velocity + offset * rate) * delta;
++        self.velocity = (self.velocity - drift * rate) * decay;
++        self.precise = target.as_vec2() + (offset + drift) * decay;
++        let finished = (target.as_vec2() - self.precise).length() <= ANIAMTE_SNAP_THRESHOLD
++            && self.velocity.length() <= ANIMATION_REST_SPEED;
+         self.written = if finished {
+             target
+         } else {
+@@ -992,18 +1029,6 @@
+ }
+ 
+ /// Animates window movement.
+-/// Fraction of the remaining distance an exponential ease-out consumes in a
+-/// frame, given a decay `rate` (per second) and the frame's `delta` in seconds.
+-/// Shared by the reposition and resize animators so the two never drift out of step.
+-#[allow(
+-    clippy::cast_possible_truncation,
+-    reason = "clamped to [0, 1], well within f32's range; only sub-pixel precision is lost"
+-)]
+-fn ease_out_factor(rate: f64, delta: f64) -> f32 {
+-    let delta = delta.min(MAX_ANIMATION_STEP_SECS);
+-    (1.0 - (-rate * delta).exp()).clamp(0.0, 1.0) as f32
+-}
+-
+ /// This is a Bevy system that runs on `Update`. It smoothly moves windows to their target
+ /// positions, as indicated by the `RepositionMarker` component.
+ /// Animation speed is controlled by the `animation_speed` in the `Config`.
+@@ -1029,9 +1054,7 @@
+     mut progress: Local<EntityHashMap<AnimationProgress>>,
+ ) {
+     progress.retain(|entity, _| animate.contains(*entity));
+-    // Frame-rate-independent exponential smoothing (ease-out).
+-    // `animation_speed` is the decay rate (per second); higher = snappier.
+-    let t = ease_out_factor(config.animation_speed(), time.delta_secs_f64());
++    let (speed, delta) = (config.animation_speed(), time.delta_secs_f64());
+ 
+     animate
+         .into_iter()
+@@ -1041,10 +1064,10 @@
+                 progress
+                     .entry(entity)
+                     .or_default()
+-                    .step(position.0, *origin, t, marker.is_added());
++                    .step(position.0, *origin, speed, delta, marker.is_added());
+ 
+             trace!(
+-                "entity {entity} source {} dest {origin} t {t:.3} moving to {new_pos}",
++                "entity {entity} source {} dest {origin} moving to {new_pos}",
+                 position.0,
+             );
+             if position.0 != new_pos {
+@@ -1082,8 +1105,7 @@
+     mut progress: Local<EntityHashMap<AnimationProgress>>,
+ ) {
+     progress.retain(|entity, _| animate.contains(*entity));
+-    // Matches animate_entities: exponential ease-out, frame-rate independent.
+-    let t = ease_out_factor(config.animation_speed(), time.delta_secs_f64());
++    let (speed, delta) = (config.animation_speed(), time.delta_secs_f64());
+ 
+     animate
+         .into_iter()
+@@ -1093,10 +1115,10 @@
+                 progress
+                     .entry(entity)
+                     .or_default()
+-                    .step(bounds.0, *size, t, marker.is_added());
++                    .step(bounds.0, *size, speed, delta, marker.is_added());
+ 
+             trace!(
+-                "entity {entity} source {} dest {size} t {t:.3} resizing to {new_size}",
++                "entity {entity} source {} dest {size} resizing to {new_size}",
+                 bounds.0,
+             );
+             if bounds.0 != new_size {
+@@ -2863,8 +2885,8 @@
+ 
+ #[cfg(test)]
+ mod animation_tests {
+-    use super::{AnimationProgress, OverlayWindowConfigCache, ease_out_factor};
+-    use bevy::math::IVec2;
++    use super::{AnimationProgress, OverlayWindowConfigCache};
++    use bevy::math::{IVec2, Vec2};
+ 
+     #[test]
+     fn subpixel_steps_accumulate_and_finish_even_at_short_event_intervals() {
+@@ -2879,7 +2901,8 @@
+                 (current, finished) = progress.step(
+                     current,
+                     target,
+-                    ease_out_factor(16.0, delta),
++                    14.0,
++                    delta,
+                     elapsed == 0.0,
+                 );
+                 elapsed += delta;
+@@ -2892,25 +2915,29 @@
+     #[test]
+     fn fractional_progress_does_not_override_external_moves_or_new_animations() {
+         let mut progress = AnimationProgress::default();
+-        progress.step(IVec2::ZERO, IVec2::splat(100), 0.25, true);
++        progress.step(IVec2::ZERO, IVec2::splat(100), 14.0, 0.01, true);
+         assert_eq!(
+             progress
+-                .step(IVec2::splat(200), IVec2::splat(300), 0.5, false)
++                .step(IVec2::splat(200), IVec2::splat(300), 14.0, 0.0, false)
+                 .0,
+-            IVec2::splat(250),
++            IVec2::splat(200),
+         );
+-        // A marker removed and re-added starts at the written pixel, even
+-        // when it happens to equal the preceding animation's last write.
+-        progress.step(IVec2::ZERO, IVec2::splat(100), 0.254, true);
+-        assert_eq!(
+-            progress
+-                .step(IVec2::splat(25), IVec2::splat(100), 0.0, true)
+-                .0,
+-            IVec2::splat(25),
+-        );
++        // A marker removed and re-added starts at rest from the written pixel.
++        progress.step(IVec2::splat(25), IVec2::splat(100), 14.0, 0.0, true);
++        assert_eq!(progress.velocity, Vec2::ZERO);
+     }
+ 
+     #[test]
++    fn frames_after_an_idle_sleep_do_not_jump() {
++        let mut progress = AnimationProgress::default();
++        let target = IVec2::new(1000, 0);
++        let (first, _) = progress.step(IVec2::ZERO, target, 14.0, 0.5, true);
++        let (second, _) = progress.step(first, target, 14.0, 0.5, false);
++        assert!(first.x < 50, "first frame moved {}", first.x);
++        assert!(second.x < 150, "second frame moved to {}", second.x);
++    }
++
++    #[test]
+     fn overlay_fullscreen_cache_skips_ax_probe_on_position_only_updates() {
+         let mut cache = OverlayWindowConfigCache::default();
+         let mut probes = 0;
+--- a/src/tests/interaction.rs	2026-12-27 16:39:41
++++ b/src/tests/interaction.rs	2026-12-27 17:11:35
+@@ -6966,7 +6966,7 @@
+         ys
+     };
+ 
+-    settle(&mut h, 8);
++    settle(&mut h, 60);
+     let top = heights(&mut h)[0].1;
+ 
+     // Two windows go to workspace 2, which then sits parked.
