@@ -20,6 +20,10 @@ What is known and what is not:
 * The partition, format and boot-file commands in steps 5 and 6 were rehearsed
   in a virtual machine with this disk layout, using a small test system. Steps 2
   to 4 come from the source of installer 0.2.0 Beta 4.1 and were not run.
+* This Mac moved to macOS 27.3.1 on 27 December 2026, after those tests. The
+  installer accepts it and still lays down its 27.2 startup files, and the boot
+  loader this repo pins only reports the newer version as unknown. An owner of
+  another Mac on 27.3.1 installed Aurora's Debian. No 14-inch M1 Pro is reported.
 * macOS is never erased or resized here, so it stays the way back in.
 
 ## 1. Last copies, in Linux
@@ -105,7 +109,9 @@ Open the `.dmg`, then Aurora Installer.
 5. On **Choose space for Aurora NixOS**, leave encryption **off**, because step 5
    encrypts the real system. Tick the backup box, which also says support for
    this Mac is experimental, and click **Install**.
-6. When it says to finish in Recovery, click **Shut Down**.
+6. When it says to finish in Recovery, click **Shut Down**. If it keeps refusing
+   the right macOS password instead, restart macOS once and open the app again;
+   Aurora lists that for macOS 27.3 with FileVault.
 
 If **Erase…** is greyed out or refuses, delete only the large partition by hand,
 reopen the app and repeat. Find it with `diskutil list internal`: type
