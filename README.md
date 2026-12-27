@@ -121,7 +121,7 @@ Rebuilds need `--impure`, which `reb` passes, because the AI skills are read out
 Everything except one file is in this repo. That file is the age identity that decrypts `secrets/`, and it has to be in place before the first `reb`. Without it, `sops-nix.service` fails while the rebuild still succeeds, so you get a working desktop with no SSH key, no Drive mount and nothing but an inactive unit to tell you why.
 
 ```bash
-bw login && bw unlock                 # or run these from the installer ISO
+bw login && bw unlock
 bw get notes 'sops age key' | install -Dm600 /dev/stdin ~/.config/sops/age/keys.txt
 gh auth login
 git clone https://github.com/uynx/nix-config.git ~/nix-config

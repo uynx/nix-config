@@ -1,52 +1,368 @@
 # Reinstalling a machine
 
-Covers `asahi` (NixOS beside macOS on the MacBook), `darwin` (that macOS) and
-`x86` (the desktop). The repo reproduces the *system*; the only secret it cannot
-hold is the age identity that decrypts `secrets/`, kept in Bitwarden. Everything
-else converges from `reb`.
+**Read this on GitHub from macOS or your phone
+(<https://github.com/uynx/nix-config/blob/main/REINSTALL.md>): the MacBook's
+Linux copy is erased in step 3.**
 
-## 1. Before wiping anything
+Steps 1 to 10 put NixOS back on the MacBook (`asahi`) through Aurora's installer
+and keep macOS. Step 11 is macOS itself (`darwin`), needed only if macOS is
+erased too. Step 12 is the desktop (`x86`).
 
-Nothing in this table is in git, Drive or iCloud, and `tmutil` has no
-destination. Copy it to an external disk.
+The repo reproduces the *system*. The only secret it cannot hold is the age
+identity that decrypts `secrets/`, kept in Bitwarden.
 
-| macOS | Asahi |
-|---|---|
-| `~/513 ~/514 ~/546 ~/589 ~/comps` | anything outside the three repos |
-| `~/Documents ~/Pictures ~/Music ~/Downloads` | Steam library, if worth 236 GB of copying |
-| `~/.local/share/atuin` (shell history) | `~/.local/share/atuin` |
+What is known and what is not:
 
-`~/gdrive` needs nothing: it is an rclone mount, and its contents come back once
-secrets land.
+* Aurora has no recorded install on this exact Mac, the 14-inch M1 Pro with the
+  10-core CPU, and says a fresh NixOS install with its current boot loader is
+  untested. The kernel and boot loader this repo pins do hold Aurora's M1 Pro
+  fixes for macOS 27.2 firmware, which were tested on a 16-inch M1 Pro.
+* The partition, format and boot-file commands in steps 5 and 6 were rehearsed
+  in a virtual machine with this disk layout, using a small test system. Steps 2
+  to 4 come from the source of installer 0.2.0 Beta 4.1 and were not run.
+* macOS is never erased or resized here, so it stays the way back in.
 
-Then, while this machine still works:
+## 1. Last copies, in Linux
 
-* **Open the Bitwarden secure note `sops age key` from the phone** and check it
-  is non-empty. It is the entire recovery for every host — one age identity, one
-  recipient in `.sops.yaml`. The older `GPG master key` note decrypts nothing.
-* **Get a Bitwarden 2FA code on the phone.** The chain is
-  `Bitwarden → age key → everything`; if the second factor lives only in Ente
-  Auth on the machine being erased, the vault holding the key is locked. Ente
-  syncs server-side, so the phone app or the Ente recovery key is enough —
-  confirm it, do not assume it.
-* **Push `~/nix-config`, `~/dotfiles` and `~/ai_memory`.** Every clone below
-  comes from GitHub, never from a backup.
+The backups of 27 December 2026 are in `/data/asahi-backup` on `agent`: the home
+folder, the trading files and the Minecraft server, which is also in
+`~/gdrive/minecraft-server`. If this Mac was used since then, run this right
+before leaving Linux. It stops the trading scheduler and the server, so nothing
+writes after the copy:
 
-## 2. Choose the depth (MacBook)
+```bash
+systemctl --user stop pm-sched minecraft-server
+cd ~/prediction_markets
+find . \( -name target -o -name .venv -o -name .devenv -o -name __pycache__ -o -path ./.git \) -prune \
+  -o -type f -newerct '2026-12-24 11:41:00' -printf '%P\n' > /tmp/pm.list
+rsync -az --files-from=/tmp/pm.list ./ agent:/data/asahi-backup/prediction_markets-since-1224/
+rsync -anc --files-from=/tmp/pm.list --out-format='%n' ./ agent:/data/asahi-backup/prediction_markets-since-1224/ | grep -v '/$'
+tar -C ~/.local/state -cf - minecraft-server | zstd -T0 | ssh agent 'cat > /data/asahi-backup/minecraft-server-final.tar.zst'
+ssh agent 'zstd -t /data/asahi-backup/minecraft-server-final.tar.zst'
+```
 
-* **NixOS root only** — macOS, the Asahi stub (p3) and the ESP (p4) stay. Skip
-  steps 4 and 5; in step 6, reformat the existing root instead of creating one.
-* **Full** — macOS is reinstalled too, which destroys p3, p4 and the root. Do
-  every step, in order.
+The second `rsync` lists files that differ, so it should print nothing. Then:
 
-## 3. Installer stick
+* Push `~/nix-config`, `~/dotfiles` and `~/ai_memory`.
+* Open the Bitwarden note `sops age key` on the phone, and get a Bitwarden 2FA
+  code there. Without both, nothing in `secrets/` opens again.
 
-The custom `iso` host for `aarch64-linux` was removed along with the top-level
-`nixos-apple-silicon` input. Reinstall the MacBook with Aurora's installer (or
-a stock Asahi ISO as a fallback), then continue with Determinate's installer in
-the live environment if needed.
+## 2. Prepare macOS
 
-## 4. The macOS stick (fallback only)
+Hold the power button at startup and pick macOS.
+
+1. **Update.** System Settings → General → Software Update. Install everything,
+   to macOS 27.2 or later, and restart.
+2. **Check FileVault**, which encrypts macOS. In Terminal:
+
+   ```bash
+   fdesetup status
+   ```
+
+   It can stay on. This route takes its space from the old Linux and never
+   shrinks macOS, and the installer's source records the FileVault state without
+   acting on it. The old advice to turn it off was for Asahi's script, which
+   resized macOS.
+
+   If it is off, turn it on now or after step 8:
+
+   ```bash
+   sudo fdesetup enable
+   ```
+
+   It asks for the macOS user name and password, then prints a recovery key
+   once. Save that key in Bitwarden before closing the window. FileVault covers
+   macOS only; step 5 encrypts NixOS separately.
+3. **Plug in the charger** and leave it in until step 7.
+4. **Download the installer and check it:**
+
+   ```bash
+   cd ~/Downloads
+   curl -LO https://github.com/aurora-silicon/aurora-installer/releases/download/v0.2.0-beta.4.1/Aurora-Installer-0.2.0.dmg
+   echo '779f7b70425622aa6b0bb738fb2a32bef5fc92c7b797439105b151bbaafd4f0e  Aurora-Installer-0.2.0.dmg' | shasum -a 256 -c
+   ```
+
+   It must print `OK`. If the
+   [release page](https://github.com/aurora-silicon/aurora-installer/releases/latest)
+   has a newer version, use that file and the SHA-256 on its page. Skip anything
+   marked pre-release.
+
+## 3. Erase the old Linux and install the small one
+
+Open the `.dmg`, then Aurora Installer.
+
+1. Choose **NixOS** and **Minimal (shell)**, then continue to
+   **Where should … go?**
+2. Find the old Linux row. It covers three partitions: a startup volume of about
+   2.5 GB, an EFI partition of about 500 MB and a Linux partition of about
+   861 GB.
+3. Click **Erase…** on that row, not a button named **Erase Linux…**, which has a
+   stricter check that this disk should fail. **Read the list before giving the
+   password.** It must name only those three. Cancel if it names macOS or
+   Recovery.
+4. Pick the free space, about 864 GB. The app uses all of it and offers no size;
+   step 5 shrinks it.
+5. On **Choose space for Aurora NixOS**, leave encryption **off**, because step 5
+   encrypts the real system. Tick the backup box, which also says support for
+   this Mac is experimental, and click **Install**.
+6. When it says to finish in Recovery, click **Shut Down**.
+
+If **Erase…** is greyed out or refuses, delete only the large partition by hand,
+reopen the app and repeat. Find it with `diskutil list internal`: type
+`Linux Filesystem`, about 861 GB. **This destroys it, and a wrong number destroys
+something else:**
+
+```bash
+sudo diskutil eraseVolume free none disk0sN
+```
+
+## 4. Finish in Recovery and start the small system
+
+1. With the Mac off, **hold** the power button until "Loading startup options"
+   appears. If it says "macOS needs to be reinstalled", do not reinstall: hold
+   the button until it turns off, then hold it again.
+2. Pick the new Aurora entry, then **Finish Installation**, and sign in with the
+   macOS account.
+3. Follow it to the end, including the recovery account, then **Restart**. Do not
+   pick Aurora in macOS's Startup Disk before this is done; Aurora lists that as
+   a known way to lose the recovery account.
+4. The small system asks in text for a user and password. These are temporary.
+5. Get online. Wi-Fi networks saved in macOS may already be there; otherwise run
+   `nmtui`. Keep a USB-C network adapter or a phone by USB at hand.
+
+If it never starts, macOS is untouched: hold the power button and pick it.
+
+## 5. Make room and encrypt
+
+Open a root shell with the tools. Everything through step 6 runs in it:
+
+```bash
+sudo -i
+nix shell nixpkgs#gh nixpkgs#git nixpkgs#gptfdisk nixpkgs#cryptsetup nixpkgs#dosfstools nixpkgs#e2fsprogs nixpkgs#btrfs-progs
+lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTLABEL,MOUNTPOINTS /dev/nvme0n1
+```
+
+`/` must be on the large `btrfs` partition. Partition numbers change between
+installs, so the commands look them up. Never touch `iBootSystemContainer`,
+`RecoveryOSContainer`, the other `apfs` partitions or the `vfat` one: that is the
+EFI partition, and it holds the Wi-Fi firmware and the boot loader.
+
+Shrink the small system to 40 GB while it runs. The file system goes first and
+ends smaller than its partition, so no data is cut off:
+
+```bash
+root=$(findmnt -no SOURCE / | cut -d'[' -f1)
+n=$(cat /sys/class/block/$(basename $root)/partition)
+echo "$root is partition $n"
+btrfs filesystem resize 38G / &&
+  echo ',40G' | sfdisk --no-reread --force -N $n /dev/nvme0n1 &&
+  partx -u /dev/nvme0n1
+lsblk $root
+```
+
+`Re-reading the partition table failed` is expected, and `partx` handles it. Go
+on only if `lsblk` says 40G. Then make the boot partition and the encrypted one
+in the free space:
+
+```bash
+sgdisk -n 0:0:+2G -t 0:EA00 -c 0:nixos-boot -n 0:0:0 -t 0:8309 -c 0:nixos-luks /dev/nvme0n1
+partx -u /dev/nvme0n1; udevadm settle
+lsblk -o NAME,SIZE,PARTLABEL /dev/nvme0n1
+```
+
+`nixos-boot` must be 2G and `nixos-luks` about 755G. Kernels get their own
+partition because firmware fills much of the 500 MB EFI one. Format and mount;
+the passphrase set here is asked at every start:
+
+```bash
+mkfs.vfat -F32 -n NIXOS-BOOT /dev/disk/by-partlabel/nixos-boot
+cryptsetup luksFormat /dev/disk/by-partlabel/nixos-luks
+cryptsetup open /dev/disk/by-partlabel/nixos-luks cryptroot
+mkfs.ext4 -L nixos /dev/mapper/cryptroot
+
+esp=$(findmnt -no PARTUUID /boot/efi); echo "EFI partition: $esp"
+mkdir -p /mnt && mount /dev/mapper/cryptroot /mnt
+mkdir -p /mnt/boot /mnt/efi
+mount -o umask=0077 /dev/disk/by-partlabel/nixos-boot /mnt/boot
+mount -o umask=0077 /dev/disk/by-partuuid/$esp /mnt/efi
+cp /mnt/efi/EFI/BOOT/BOOTAA64.EFI /mnt/efi/EFI/BOOT/BOOTAA64.EFI.aurora
+```
+
+The last line keeps the small system's boot loader for step 9. `esp` must not be
+empty.
+
+## 6. Install
+
+The repo is private and its SSH key is inside it, so clone over HTTPS:
+
+```bash
+gh auth login
+mkdir -p /mnt/home/uynx
+git clone https://github.com/uynx/nix-config.git /mnt/home/uynx/nix-config
+cd /mnt/home/uynx/nix-config
+```
+
+Put the new disk layout in place. This is the only time that file is used:
+
+```bash
+sed -i "s/ESP-PARTUUID/$esp/" modules/hosts/asahi/_reinstall-hardware.nix
+git mv -f modules/hosts/asahi/_reinstall-hardware.nix modules/hosts/asahi/_hardware-configuration.nix
+grep by-part modules/hosts/asahi/_hardware-configuration.nix
+```
+
+It must show `nixos-luks`, `nixos-boot` and the EFI partition's ID, not
+`ESP-PARTUUID`. Add swap, since 16 GB of memory is too little for the Rust
+builds, then install:
+
+```bash
+fallocate -l 32G /mnt/.swapfile && chmod 600 /mnt/.swapfile
+mkswap /mnt/.swapfile && swapon /mnt/.swapfile
+
+nixos-install --flake .#asahi --impure --no-root-passwd --max-jobs 2 --cores 4 \
+  --option extra-substituters 'https://nix-community.cachix.org https://install.determinate.systems' \
+  --option extra-trusted-public-keys 'nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM='
+```
+
+The September 2026 install took about 75 minutes. `sops-install-secrets` saying
+`cannot read keyfile` is expected, and step 7 fixes it. After
+`installation finished!`:
+
+```bash
+nixos-enter --root /mnt -c 'passwd uynx'
+chown -R 1000:100 /mnt/home/uynx
+swapoff /mnt/.swapfile && rm /mnt/.swapfile
+ls -l /mnt/efi/m1n1 /mnt/boot/loader/entries
+reboot
+```
+
+* **Do not skip `passwd`.** The repo sets no password, so without it nothing gets
+  past the login screen.
+* `m1n1` must hold `boot.bin` and `boot.bin.aurora`, and `entries` one
+  `nixos-….conf`.
+
+## 7. First start: the age key
+
+Unlock the disk with the step 5 passphrase and log in as `uynx`. Everything works
+except secrets.
+
+```fish
+bw login && bw unlock
+bw get notes 'sops age key' | install -Dm600 /dev/stdin ~/.config/sops/age/keys.txt
+systemctl --user restart sops-nix.service
+```
+
+If `bw unlock` says `The decryption operation failed` with the right password,
+run `bw logout && bw login`.
+
+Verify:
+
+```fish
+systemctl --user status sops-nix.service    # active (exited)
+ls -l ~/.ssh/id_ed25519                     # symlink into ~/.config/sops-nix/secrets
+ssh -T git@github.com                       # GitHub greeting; exits 1 even on success
+```
+
+**The age key must be in place before the first `reb`.** A missing key fails the
+user unit while the rebuild still exits 0: a working desktop with no SSH key, no
+Drive mount, and only an inactive unit to show for it.
+
+## 8. Converge and restore
+
+```fish
+git clone git@github.com:uynx/dotfiles ~/dotfiles
+git clone git@github.com:uynx/ai_memory ~/ai_memory
+cd ~/nix-config && reb
+```
+
+`reb` also commits the new disk layout. Restart once. The AI CLIs install
+themselves, the Steam container rebuilds on first launch, and rclone mounts
+`~/gdrive`.
+
+Trading files, then the Minecraft server, from `agent`:
+
+```bash
+git clone git@github.com:uynx/prediction_markets.git ~/prediction_markets
+ssh agent 'cat /data/asahi-backup/prediction_markets-asahi-only.tar.zst' | tar --zstd -xf - -C ~/prediction_markets
+rsync -a agent:/data/asahi-backup/prediction_markets-since-1224/ ~/prediction_markets/
+
+systemctl --user stop minecraft-server
+f=$(ssh agent 'ls -t /data/asahi-backup/minecraft-server-*.tar.zst | head -1')
+ssh agent "cat $f" | tar --zstd -xf - -C ~/.local/state
+rsync -a agent:/data/asahi-backup/home/.local/state/minecraft-playit ~/.local/state/
+systemctl --user start minecraft-server
+```
+
+The copies may hold older versions of tracked files, so run `git status` in
+`~/prediction_markets` and `git restore` what should match GitHub. Anything else
+from the old home folder is in `/data/asahi-backup/home`.
+
+## 9. If the new system does not start
+
+Hold the power button, start macOS, and put the small system's boot files back:
+
+```bash
+diskutil list internal            # find the 500 MB EFI partition
+sudo diskutil mount disk0sN
+cd "/Volumes/EFI - AUROR"         # use the name diskutil printed
+sudo cp m1n1/boot.bin.aurora m1n1/boot.bin
+sudo cp EFI/BOOT/BOOTAA64.EFI.aurora EFI/BOOT/BOOTAA64.EFI
+cd ~ && sudo diskutil unmount disk0sN
+```
+
+That should start the small system again, with the encrypted one untouched beside
+it. From there, open and mount it as in step 5, without the `mkfs` and
+`luksFormat` lines, fix the config and run `nixos-install` again.
+
+To undo only a bad config change, pick an older generation in the boot menu.
+
+## 10. The small system afterwards
+
+Keep it: this Mac has no rescue stick, and those 40 GB are one. They also sit in
+front of the encrypted partition, which cannot grow in that direction.
+
+## 11. macOS from scratch
+
+Only when macOS itself is erased. Do it before steps 2 to 8, since it removes
+NixOS too: Erase All Content and Settings, then the nix-darwin setup below, then
+step 2.
+
+Bootstrap nix-darwin.
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+# new terminal, so nix is on PATH
+nix shell nixpkgs#bitwarden-cli nixpkgs#gh
+bw login && bw unlock
+bw get notes 'sops age key' | install -Dm600 /dev/stdin ~/.config/sops/age/keys.txt
+gh auth login
+git clone https://github.com/uynx/nix-config.git ~/nix-config
+nix run nix-darwin -- switch --flake ~/nix-config#darwin --impure
+```
+
+The age key goes in before the first switch for the reason in step 7: a missing
+key fails the sops launchd agent while `darwin-rebuild` still exits 0. Verify:
+
+```fish
+launchctl list | rg sops        # org.nix-community.home.sops-nix, status 0
+ls -l ~/.ssh/id_ed25519         # symlink into ~/.config/sops-nix/secrets
+ls ~/.config/sops-nix/secrets   # six files: the ssh key plus five rclone
+ssh -T git@github.com           # GitHub greeting; exits 1 even on success
+```
+
+From here `reb` works normally.
+
+eduroam is a configuration profile, which nix-darwin cannot install and Apple
+makes a human approve; its credentials live in the login keychain, not sops:
+
+```fish
+open modules/system/umass-eduroam.mobileconfig
+```
+
+Then System Settings → General → Device Management → Install, join `eduroam`,
+and enter `<netid>@umass.edu` with the NetID password.
+
+### The macOS stick (fallback only)
 
 Erase All Content and Settings needs no stick. This is for a Mac that boots but
 will not erase; one that does not boot at all needs a DFU restore from a second
@@ -78,258 +394,11 @@ sudo "/Applications/Install macOS Tahoe.app/Contents/Resources/createinstallmedi
 at 90%), so check `/Applications/Install macOS Tahoe.app` exists. Re-read the
 stick's disk identifier right before writing; it changes across replugs.
 
-## 5. Reinstall macOS
+## 12. The x86 desktop
 
-Always before the Linux side: a macOS install updates the shared Apple SFR, and
-m1n1 must be newer than the SFR it boots against, so macOS-after-NixOS can leave
-a stub that no longer boots.
+Steps 7 and 8 apply unchanged. Steps 1 to 6 are for the MacBook; this replaces them.
 
-Erase All Content and Settings, then, still in macOS:
-
-```bash
-curl https://alx.sh | sh     # choose "UEFI environment only"
-```
-
-The NixOS partition is made by hand in step 6. This run also writes a fresh
-`vendorfw/` to the ESP — the only way that firmware ever refreshes.
-
-Leave FileVault **off** until `alx.sh` finishes, so the resize needs no
-`diskutil apfs unlockVolume`. Then `sudo fdesetup enable` with a local recovery
-key, not iCloud escrow, and store that key in Bitwarden. It is near-instant on
-Apple Silicon. LUKS covers only the NixOS root; FileVault is the only encryption
-macOS gets.
-
-Bootstrap nix-darwin.
-
-```bash
-curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-# new terminal, so nix is on PATH
-nix shell nixpkgs#bitwarden-cli nixpkgs#gh
-bw login && bw unlock
-bw get notes 'sops age key' | install -Dm600 /dev/stdin ~/.config/sops/age/keys.txt
-gh auth login
-git clone https://github.com/uynx/nix-config.git ~/nix-config
-nix run nix-darwin -- switch --flake ~/nix-config#darwin --impure
-```
-
-The age key goes in before the first switch for the reason in step 9: a missing
-key fails the sops launchd agent while `darwin-rebuild` still exits 0. Verify:
-
-```fish
-launchctl list | rg sops        # org.nix-community.home.sops-nix, status 0
-ls -l ~/.ssh/id_ed25519         # symlink into ~/.config/sops-nix/secrets
-ls ~/.config/sops-nix/secrets   # six files: the ssh key plus five rclone
-ssh -T git@github.com           # GitHub greeting; exits 1 even on success
-```
-
-From here `reb` works normally.
-
-eduroam is a configuration profile, which nix-darwin cannot install and Apple
-makes a human approve; its credentials live in the login keychain, not sops:
-
-```fish
-open modules/system/umass-eduroam.mobileconfig
-```
-
-Then System Settings → General → Device Management → Install, join `eduroam`,
-and enter `<netid>@umass.edu` with the NetID password.
-
-## 6. Live environment
-
-Boot the stick; it autologs in. Bring up networking with `nmcli` or `iwctl`.
-Keep USB-C ethernet or phone tethering at hand: if firmware extraction failed,
-there is no Wi-Fi.
-
-### Partitions
-
-**Partition numbers do not survive a macOS reinstall. Read the table before
-typing any device node** — `sgdisk -p /dev/nvme0n1` and
-`parted /dev/nvme0n1 unit GiB print free`. After the 2026-09-03 rebuild:
-
-| part | contents | rule |
-|---|---|---|
-| p1 | `iBootSystemContainer` | never touch |
-| p2 | macOS APFS container | never touch |
-| p3 | Asahi stub, m1n1 + U-Boot | from `alx.sh` |
-| p4 | `EFI - NIXOS`, the ESP | **never `mkfs`** |
-| p5 | `RecoveryOSContainer` | **never touch — this index used to be the root** |
-| p6 | NixOS root | created by hand below |
-
-macOS Recovery lands on whatever index is spare, and upstream warns that damaging
-the first or the last partition can cost the whole disk. The root is the
-partition you create, never one you find.
-
-p4 holds `vendorfw/firmware.cpio`, `m1n1/` and `EFI/`; the installer finds it
-through `/proc/device-tree/chosen/asahi,efi-system-partition` to extract
-firmware. Reformat it and the installer loses Wi-Fi and the installed system
-loses its bootloader, recoverable only by redoing step 5.
-
-After a full wipe the root does not exist — `alx.sh` leaves the freed space
-unallocated between p4 and recovery. Create it in the largest free block:
-
-```bash
-sgdisk -n 0:0:0 -t 0:8300 -c 0:NIXOS /dev/nvme0n1
-partprobe /dev/nvme0n1
-lsblk -o NAME,SIZE,FSTYPE,PARTLABEL /dev/nvme0n1    # confirm the number it got
-```
-
-For a root-only wipe, skip that and use the existing root's number.
-
-### Encrypt, format, mount
-
-LUKS wraps the block device, so it comes before `mkfs` and cannot be added later.
-
-```bash
-cryptsetup luksFormat /dev/nvme0n1p6      # the root, as read above
-cryptsetup open /dev/nvme0n1p6 cryptroot
-mkfs.ext4 -L nixos /dev/mapper/cryptroot
-mount /dev/mapper/cryptroot /mnt
-mkdir -p /mnt/boot && mount /dev/nvme0n1p4 /mnt/boot
-mkdir -p /boot && mount --bind /mnt/boot /boot
-```
-
-`cryptsetup` and `gh auth login` need a real TTY. From an agent's shell,
-`cryptsetup` fails with `Nothing to read on input` and writes nothing; run them
-at the console, or suspend the agent with `Ctrl+Z` and `fg` back.
-
-The `/boot` bind mount dates from the Asahi module, which read the firmware there
-during evaluation. The Aurora module does not read it.
-
-### Swap
-
-The live image has no swap and the machine has 16 GB. Without swap the OOM killer
-takes out `nix` partway through the Rust builds: exit 137, nothing in the log,
-`Out of memory: Killed process ... (nix)` only in `dmesg`.
-
-```bash
-fallocate -l 32G /mnt/.swapfile && chmod 600 /mnt/.swapfile
-mkswap /mnt/.swapfile && swapon /mnt/.swapfile
-```
-
-## 7. Clone the flake
-
-The repo is private and the SSH key that would authenticate is inside it, so
-HTTPS through `gh` is the only way in:
-
-```bash
-gh auth login
-mkdir -p /mnt/home/uynx
-git clone https://github.com/uynx/nix-config.git /mnt/home/uynx/nix-config
-```
-
-The clone lives in the target home, so it is the one the installed system uses.
-The HTTPS remote keeps working after first boot: git's `insteadOf` rewrite to
-SSH applies at connect time.
-
-## 8. Hardware config and install
-
-```bash
-nixos-generate-config --root /mnt
-cp /mnt/etc/nixos/hardware-configuration.nix \
-   /mnt/home/uynx/nix-config/modules/hosts/asahi/_hardware-configuration.nix
-```
-
-Never skip this because the file already exists: it pins the old root and LUKS
-UUIDs, which change on every reformat. `nixos-generate-config` writes the
-`boot.initrd.luks.devices.cryptroot` entry itself.
-
-The generated `boot.initrd.availableKernelModules` is nearly empty (`usb_storage`,
-`sdhci_pci`). Leave it: the option merges with the set from
-Aurora's `hardware` module, and the built initrd carries `hid-apple` and both
-`spi-hid-apple` modules, so the internal keyboard works at the passphrase
-prompt.
-
-Commit, then install — `import-tree` silently skips untracked files:
-
-```bash
-cd /mnt/home/uynx/nix-config && git add -A && git commit -m "hardware config"
-nixos-install --flake /mnt/home/uynx/nix-config#asahi --impure \
-  --no-root-passwd --max-jobs 2 --cores 4
-```
-
-`--impure` keeps the firmware directory a real path. `--max-jobs 2 --cores 4`
-keeps the Rust builds (`wasmtime`, `determinate-nix`, `obs-studio`, the
-`obscuravpn` chain) inside 16 GB. Expect about 75 minutes and 50 GB written;
-`linux-asahi` comes from the cache, so there is no kernel compile. Check
-`nixos-install`'s own exit status — piping it into `tail` reports `tail`'s.
-
-`sops-install-secrets` failing with
-`cannot read keyfile '/home/uynx/.config/sops/age/keys.txt'` is expected here;
-step 9 fixes it.
-
-Then the four things `nixos-install` leaves undone:
-
-```bash
-chown -R 1000:100 /mnt/home/uynx
-rm -f /mnt/etc/nixos/*.nix && rmdir /mnt/etc/nixos
-swapoff /mnt/.swapfile && rm /mnt/.swapfile
-nixos-enter --root /mnt -c 'passwd uynx'
-reboot
-```
-
-* **`passwd` is not optional.** `modules/system/user.nix` sets no
-  `hashedPassword` and `mutableUsers` is true, so the password lives only in the
-  new, empty `/etc/shadow`. Skip it and the install is green, the desktop works,
-  and nothing gets past the greeter.
-* **`/etc/nixos` must go** because `core.nix` makes it a symlink to
-  `/home/uynx/nix-config`, and activation will not replace a directory holding
-  real files. The symptom is `could not create symlink /etc/nixos`.
-* The installed system makes its own 16 GB `/swapfile`.
-
-The ESP fits **three** generations: 476 M, of which ~126 M is firmware and each
-kernel/initrd pair is 91 M. `configurationLimit` in
-`modules/hardware/asahi.nix` is 10, so the fourth generation's activation dies
-with ENOSPC mid-write.
-
-## 9. First boot: the age key
-
-Log in as `uynx`. Everything works except secrets — `sops-nix.service` has
-failed because its key is missing.
-
-```fish
-bw login && bw unlock
-bw get notes 'sops age key' | install -Dm600 /dev/stdin ~/.config/sops/age/keys.txt
-systemctl --user restart sops-nix.service
-```
-
-If `bw unlock` says `The decryption operation failed` with the right password,
-the CLI's cached keys are stale after a vault KDF change; `bw logout && bw login`
-is the only fix.
-
-Verify:
-
-```fish
-systemctl --user status sops-nix.service    # active (exited)
-ls -l ~/.ssh/id_ed25519                     # symlink into ~/.config/sops-nix/secrets
-ssh -T git@github.com                       # GitHub greeting; exits 1 even on success
-```
-
-The SSH key needs no restore: the public half is already on GitHub, and the
-private half is ciphertext in `secrets/secrets.yaml`. The `.pub` file that
-commit signing reads is derived from it by a `home.activation` hook in
-`modules/apps/sops` on the next `reb`.
-
-**The age key must be in place before the first `reb`.** A missing key fails the
-user unit while `nixos-rebuild` still exits 0: a green rebuild, a working
-desktop, no SSH key, no Drive mount, and only an inactive unit to show for it.
-
-## 10. Converge
-
-```fish
-cd ~/nix-config && reb
-```
-
-Reboot once. The AI CLIs install themselves through
-`home.activation.installRollingAiClis`, the Steam container rebuilds on first
-launch, and rclone remounts `~/gdrive`. Steam game data is gone unless it was
-backed up in step 1.
-
-## 11. The x86 desktop
-
-Steps 9 and 10 apply unchanged. Steps 2–8 are Apple-specific; this replaces them.
-
-### 11.1 The stick
+### 12.1 The stick
 
 Build it on the desktop itself before wiping, or on the MacBook's NixOS, where
 `boot.binfmt.emulatedSystems = [ "x86_64-linux" ]` makes it buildable. The Mac
@@ -348,7 +417,7 @@ a phone. `bw`, `sops`, `rage`, `cryptsetup`, `gh` and `claude` are on it, and so
 is this file. Keep a stock NixOS graphical ISO on a second stick: the 1070 runs
 on nouveau in the live image and GDM may fall back to X11.
 
-### 11.2 Partition
+### 12.2 Partition
 
 Read the disk first — it may hold a Windows ESP worth reusing or data worth
 keeping:
@@ -376,10 +445,10 @@ mkdir -p /mnt/boot && mount /dev/nvme0n1p1 /mnt/boot
 ```
 
 The 1 GiB ESP has no Apple firmware in it, so `configurationLimit = 10` fits.
-The same TTY rule as step 6 applies to `cryptsetup` and `gh auth login`. No
-`/boot` bind mount is needed; that is an Asahi firmware quirk.
+`cryptsetup` and `gh auth login` need a real terminal: from an agent's shell,
+`cryptsetup` fails with `Nothing to read on input` and writes nothing.
 
-### 11.3 Flake, hardware config, install
+### 12.3 Flake, hardware config, install
 
 ```bash
 gh auth login
@@ -412,7 +481,7 @@ their defaults; if `free -g` shows 16 GB, clamp them and add the swapfile as in
 step 6. The NVIDIA driver is unfree, so it is never in the binary cache — expect
 a local kernel-module compile.
 
-Then the same cleanup as step 8:
+Then the cleanup:
 
 ```bash
 chown -R 1000:100 /mnt/home/uynx
