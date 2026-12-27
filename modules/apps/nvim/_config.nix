@@ -32,24 +32,27 @@
 
     theme = {
       enable = true;
-      name = "base16";
-      base16-colors = {
-        base00 = c.bg;
-        base01 = c.selection;
-        base02 = c.dim;
-        base03 = c.gray;
-        base04 = c.gray;
-        base05 = c.fg;
-        base06 = c.fg;
-        base07 = c.fg;
-        base08 = c.red;
-        base09 = c.yellowDeep;
-        base0A = c.yellow;
-        base0B = c.green;
-        base0C = c.cyan;
-        base0D = c.blue;
-        base0E = c.magenta;
-        base0F = c.redDeep;
+      default = "base16";
+      themes.base16 = {
+        enable = true;
+        setupOpts = {
+          base00 = c.bg;
+          base01 = c.selection;
+          base02 = c.dim;
+          base03 = c.gray;
+          base04 = c.gray;
+          base05 = c.fg;
+          base06 = c.fg;
+          base07 = c.fg;
+          base08 = c.red;
+          base09 = c.yellowDeep;
+          base0A = c.yellow;
+          base0B = c.green;
+          base0C = c.cyan;
+          base0D = c.blue;
+          base0E = c.magenta;
+          base0F = c.redDeep;
+        };
       };
     };
 
