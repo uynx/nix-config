@@ -97,7 +97,7 @@ On `asahi`, Claude Code, Codex, Grok, Antigravity and OpenCode run in a box (`ag
 
 The AI tools are pinned by hash in `modules/apps/ai-tools/pins.json`: `claude-code`, `codex` and `grok` for every machine, plus `antigravity-cli`, `opencode` and the T3 Code desktop app for the Mac. `update-ai-clis` runs as part of `update` and moves every pin to the vendor's newest release on either platform, and the next `reb` installs it. On Linux it also rolls `agy`, `opencode` and `t3` into `~/.local/bin`, which takes effect at once.
 
-Homebrew on the Mac keeps only what nixpkgs cannot provide there: Ente Auth, RustDesk, Streamlabs, Roblox, Obscura, BlackHole (a system audio driver) and OBS (the nixpkgs build has no virtual camera). `onActivation.cleanup` is `uninstall` and not `zap`, because `zap` also deletes the settings and logins of an app that leaves the list.
+Homebrew on the Mac keeps only what nixpkgs cannot provide there: Ente Auth, RustDesk, Streamlabs, Roblox, Obscura, BlackHole (a system audio driver) and OBS (the nixpkgs build has no virtual camera). `onActivation.cleanup` is `zap`, which also deletes the settings and logins of an app that leaves the list. To move an app to nixpkgs and keep its data, set it to `uninstall` for that one rebuild.
 
 ## The family configs
 

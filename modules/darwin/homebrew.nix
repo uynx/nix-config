@@ -7,8 +7,8 @@
       onActivation = {
         autoUpdate = true;
         upgrade = true;
-        # Not "zap": it also deletes the settings and logins of any app dropped from the list.
-        cleanup = "uninstall";
+        # Deletes a dropped app's settings and logins too: rebuild once with "uninstall" when moving an app to nixpkgs.
+        cleanup = "zap";
       };
     };
 
