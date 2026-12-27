@@ -2,7 +2,6 @@
 let
   bundle = self.lib.mkBundle {
     home = [ self.homeModules.prismlauncher ];
-    darwin = [ self.darwinModules.prismlauncherCasks ];
   };
 in
 {
