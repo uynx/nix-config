@@ -161,35 +161,35 @@ lsblk $root
 ```
 
 `Re-reading the partition table failed` is expected, and `partx` handles it. Go
-on only if `lsblk` says 40G. Then make the boot partition and the encrypted one
-in the free space:
+on only if `lsblk` says 40G. Then make the encrypted partition in the free space:
 
 ```bash
-sgdisk -n 0:0:+2G -t 0:EA00 -c 0:nixos-boot -n 0:0:0 -t 0:8309 -c 0:nixos-luks /dev/nvme0n1
+sgdisk -n 0:0:0 -t 0:8309 -c 0:nixos-luks /dev/nvme0n1
 partx -u /dev/nvme0n1; udevadm settle
 lsblk -o NAME,SIZE,PARTLABEL /dev/nvme0n1
 ```
 
-`nixos-boot` must be 2G and `nixos-luks` about 755G. Kernels get their own
-partition because firmware fills much of the 500 MB EFI one. Format and mount;
-the passphrase set here is asked at every start:
+`nixos-luks` must be about 757G. Format and mount; the passphrase set here is
+asked at every start:
 
 ```bash
-mkfs.vfat -F32 -n NIXOS-BOOT /dev/disk/by-partlabel/nixos-boot
 cryptsetup luksFormat /dev/disk/by-partlabel/nixos-luks
 cryptsetup open /dev/disk/by-partlabel/nixos-luks cryptroot
 mkfs.ext4 -L nixos /dev/mapper/cryptroot
 
 esp=$(findmnt -no PARTUUID /boot/efi); echo "EFI partition: $esp"
 mkdir -p /mnt && mount /dev/mapper/cryptroot /mnt
-mkdir -p /mnt/boot /mnt/efi
-mount -o umask=0077 /dev/disk/by-partlabel/nixos-boot /mnt/boot
-mount -o umask=0077 /dev/disk/by-partuuid/$esp /mnt/efi
-cp /mnt/efi/EFI/BOOT/BOOTAA64.EFI /mnt/efi/EFI/BOOT/BOOTAA64.EFI.aurora
+mkdir -p /mnt/boot && mount /dev/disk/by-partuuid/$esp /mnt/boot
+cp /mnt/boot/m1n1/boot.bin /mnt/boot/m1n1/boot.bin.aurora
+cp /mnt/boot/EFI/BOOT/BOOTAA64.EFI /mnt/boot/EFI/BOOT/BOOTAA64.EFI.aurora
+df -h /mnt/boot
 ```
 
-The last line keeps the small system's boot loader for step 9. `esp` must not be
-empty.
+`esp` must not be empty. The two copies are for step 9. `df` must show at least
+**200M available**: each kernel takes about 95 MB, the repo keeps two, and the
+rest is Apple firmware. With less, stop before step 6 and move
+`asahi/all_firmware.tar.gz` and `asahi/kernelcache.release.*` from there to
+`/root`. Aurora says Linux starts without them.
 
 ## 6. Install
 
@@ -210,9 +210,8 @@ git mv -f modules/hosts/asahi/_reinstall-hardware.nix modules/hosts/asahi/_hardw
 grep by-part modules/hosts/asahi/_hardware-configuration.nix
 ```
 
-It must show `nixos-luks`, `nixos-boot` and the EFI partition's ID, not
-`ESP-PARTUUID`. Add swap, since 16 GB of memory is too little for the Rust
-builds, then install:
+It must show `nixos-luks` and the EFI partition's ID, not `ESP-PARTUUID`. Add
+swap, since 16 GB of memory is too little for the Rust builds, then install:
 
 ```bash
 fallocate -l 32G /mnt/.swapfile && chmod 600 /mnt/.swapfile
@@ -231,7 +230,7 @@ The September 2026 install took about 75 minutes. `sops-install-secrets` saying
 nixos-enter --root /mnt -c 'passwd uynx'
 chown -R 1000:100 /mnt/home/uynx
 swapoff /mnt/.swapfile && rm /mnt/.swapfile
-ls -l /mnt/efi/m1n1 /mnt/boot/loader/entries
+ls -l /mnt/boot/m1n1 /mnt/boot/loader/entries
 reboot
 ```
 
@@ -313,7 +312,8 @@ That should start the small system again, with the encrypted one untouched besid
 it. From there, open and mount it as in step 5, without the `mkfs` and
 `luksFormat` lines, fix the config and run `nixos-install` again.
 
-To undo only a bad config change, pick an older generation in the boot menu.
+To undo only a bad config change, pick the older generation in the boot menu. Only
+one is kept, because the EFI partition has no room for more.
 
 ## 10. The small system afterwards
 

@@ -13,8 +13,6 @@
         # At the full panel height the greeter's login box never draws.
         modules = [ { boot.m1n1ExtraOptions = "chosen.aurora,show-notch=0"; } ];
       };
-      stage2 = "${minimal.config.system.build.auroraStage2}/boot.bin";
-      splitBoot = config.boot.loader.systemd-boot.xbootldrMountPoint != null;
       speakers = minimal.pkgs;
       autoBrightness = "${config.users.users.${self.lib.user.name}.home}/.config/aurora-display-lightrc";
       off = lib.genAttrs' [ "" "-provision" "-seat" "-selfcheck" "-sleep" "-switchtest" ] (
@@ -28,28 +26,8 @@
       environment.systemPackages = [ minimal.pkgs.aurora-diag ];
 
       boot = {
-        loader.systemd-boot = {
-          extraFiles = lib.optionalAttrs (!splitBoot) { "m1n1/boot.bin" = stage2; };
-          # extraFiles land beside the kernels, and Stage 1 reads only the EFI partition.
-          extraInstallCommands = lib.optionalString splitBoot ''
-            (
-              cd ${config.boot.loader.efi.efiSysMountPoint}/m1n1
-              export PATH=${
-                lib.makeBinPath [
-                  pkgs.coreutils
-                  pkgs.diffutils
-                ]
-              }
-              [ -e boot.bin.aurora ] || { cp boot.bin boot.bin.tmp && mv boot.bin.tmp boot.bin.aurora; }
-              if ! cmp -s ${stage2} boot.bin; then
-                cp ${stage2} boot.bin.tmp
-                sync boot.bin.tmp
-                mv boot.bin.tmp boot.bin
-                sync -f .
-              fi
-            )
-          '';
-        };
+        loader.systemd-boot.extraFiles."m1n1/boot.bin" =
+          "${minimal.config.system.build.auroraStage2}/boot.bin";
 
         # Without keystore_only this driver rewrites Secure Enclave records macOS also uses.
         extraModprobeConfig = "options apple_sep keystore_only=1 xart_guard=2";
