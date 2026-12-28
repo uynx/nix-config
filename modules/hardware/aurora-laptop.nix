@@ -33,7 +33,12 @@ _: {
       # Without the apple_sep driver that hardwareAuroraSleep loads, deep sleep resets the Mac.
       sleep.settings.Sleep.AllowSuspend = false;
 
-      settings.Manager.RuntimeWatchdogSec = "2min";
+      # The Mac's watchdog cannot count past 178 s, so the 10 minute default never fires on a stuck reboot.
+      settings.Manager = {
+        RuntimeWatchdogSec = "2min";
+        RebootWatchdogSec = "2min";
+        KExecWatchdogSec = "2min";
+      };
     };
 
     services.logind.settings.Login = {
