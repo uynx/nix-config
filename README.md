@@ -82,13 +82,13 @@ A few host lines are single modules instead of bundles, because a bundle around 
 
 On aarch64, apps with no stable ARM build run their official x86_64 release under FEX. They get registered in `x86Apps` (`apps/x86-emu/`), which emits a launcher into the Steam runner's FEX container with a per-app home under `~/.local/share/x86-apps/`, so this needs the `fex` runner on that host.
 
-`aurora` runs Aurora Silicon's kernel, drivers and both boot stages. `update` moves them along Aurora's `channel-testing`, the only channel it publishes. The first stage belongs to Aurora's installer and is never rewritten. When a rebuild changes the second stage (`/boot/m1n1/boot.bin`), the next boot tries the new file once: a good boot keeps it and saves the old one as `boot.bin.prev`, and a boot that fails or is not confirmed within 12 minutes goes back to the old one. Unlock the disk on that boot so it can be confirmed. Results are in `journalctl -u aurora-stage2-commit -u aurora-stage2-guard`. `aurora sleep on` and `aurora sleep off` flip `modules/hosts/aurora/platform`, rebuild and reboot: on adds deep sleep after 20 idle minutes on battery with the lid closed.
+`aurora` runs Aurora Silicon's kernel, drivers and both boot stages. `update` moves them along Aurora's `channel-testing`, the only channel it publishes. The first stage belongs to Aurora's installer and is never rewritten. When a rebuild changes the second stage (`/boot/m1n1/boot.bin`), it replaces the file and saves the old one as `boot.bin.prev`. `aurora sleep on` and `aurora sleep off` flip `modules/hosts/aurora/platform`, rebuild and reboot: on adds deep sleep after 20 idle minutes on battery with the lid closed.
 
 If the laptop still does not start after a boot file change:
 
 1. Hold the power button until the startup options appear and pick macOS.
 2. In Terminal: `diskutil list internal`, find the small `EFI` partition that is not Apple's, then `sudo diskutil mount <that identifier, such as disk0s4>`.
-3. In its `m1n1` folder, copy `boot.bin.prev` over `boot.bin`, or `boot.bin.aurora` (the installer's own) when there is no `.prev`. Delete `aura-try` at the top of the partition if it is there, then unmount it.
+3. In its `m1n1` folder, copy `boot.bin.prev` over `boot.bin`, or `boot.bin.aurora` (the installer's own) when there is no `.prev`. Then unmount it.
 4. Restart. The boot menu keeps 2 entries, so the previous system is there too.
 
 Docker on `aurora` starts on demand and needs `sudo`. A build assertion in `system/user.nix` refuses any user in the `docker` or `libvirtd` group.

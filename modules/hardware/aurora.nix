@@ -28,19 +28,6 @@
         ];
       };
       esp = config.boot.loader.efi.efiSysMountPoint;
-      updater = minimal.config.systemd;
-      commitUnit = name: {
-        inherit (updater.services.${name})
-          description
-          wantedBy
-          after
-          before
-          conflicts
-          unitConfig
-          serviceConfig
-          restartIfChanged
-          ;
-      };
       speakers = minimal.pkgs;
       autoBrightness = "${config.users.users.${self.lib.user.name}.home}/.config/aurora-display-lightrc";
       off = lib.genAttrs' [ "" "-provision" "-seat" "-selfcheck" "-sleep" "-switchtest" ] (
@@ -64,9 +51,27 @@
       environment.systemPackages = [ minimal.pkgs.aurora-diag ];
 
       boot = {
-        # Tries a changed boot.bin once and falls back if that boot fails.
-        loader.systemd-boot.extraInstallCommands =
-          minimal.config.boot.loader.systemd-boot.extraInstallCommands;
+        loader.systemd-boot.extraInstallCommands = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "install-boot-bin";
+            runtimeInputs = [
+              pkgs.coreutils
+              pkgs.diffutils
+            ];
+            text = ''
+              new=${minimal.config.system.build.auroraStage2}/boot.bin
+              live=${lib.escapeShellArg esp}/m1n1/boot.bin
+              cmp -s "$new" "$live" && exit
+              cp "$live" "$live.prev"
+              cp "$new" "$live.tmp"
+              sync "$live.prev" "$live.tmp"
+              cmp "$new" "$live.tmp"
+              mv "$live.tmp" "$live"
+              sync -f "$live"
+              echo "Installed a new Aurora boot file; the old one is $live.prev"
+            '';
+          }
+        );
 
         # The default GPU driver renders several times slower on 27.2 GPU firmware. Set both or neither.
         kernelParams = [
@@ -109,17 +114,7 @@
           speakerguardd-v2-graph.enable = false;
           speakerguardd-v2-session.enable = false;
         };
-        timers.aurora-stage2-guard = {
-          inherit (updater.timers.aurora-stage2-guard)
-            description
-            wantedBy
-            unitConfig
-            timerConfig
-            ;
-        };
         services = off // {
-          aurora-stage2-commit = commitUnit "aurora-stage2-commit";
-          aurora-stage2-guard = commitUnit "aurora-stage2-guard";
           aurora-speaker-upgrade.enable = false;
           # It makes every lid close sleep, on the charger too, over the logind settings in asahi.nix.
           aurora-m5-sleep-policy.enable = false;
