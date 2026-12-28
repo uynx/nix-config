@@ -1,0 +1,14 @@
+[bar.main]
+end = ["group:media", "tray", "notifications", "battery", "volume", "brightness", "auto-brightness", "osk", "control-center"]
+
+[widget.auto-brightness]
+type = "custom_button"
+glyph = "brightness-auto"
+tooltip = "Automatic screen and keyboard brightness on/off"
+
+[widget.auto-brightness.actions]
+left = "exec auto-brightness"
+
+# Auto-detection picks the storage chip's sensor on this Mac.
+[system.monitor]
+cpu_temp_sensor_path = "/run/macsmc-hwmon/temp9_input"

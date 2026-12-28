@@ -4,7 +4,7 @@
 (<https://github.com/uynx/nix-config/blob/main/REINSTALL.md>): the MacBook's
 Linux copy is erased in step 3.**
 
-Steps 1 to 10 put NixOS back on the MacBook (`asahi`) through Aurora's installer
+Steps 1 to 10 put NixOS back on the MacBook (`aurora`) through Aurora's installer
 and keep macOS. Step 11 is macOS itself (`darwin`), needed only if macOS is
 erased too. Step 12 is the desktop (`x86`).
 
@@ -218,9 +218,9 @@ cd /mnt/home/uynx/nix-config
 Put the new disk layout in place. This is the only time that file is used:
 
 ```bash
-sed -i "s/ESP-PARTUUID/$esp/" modules/hosts/asahi/_reinstall-hardware.nix
-git mv -f modules/hosts/asahi/_reinstall-hardware.nix modules/hosts/asahi/_hardware-configuration.nix
-grep by-part modules/hosts/asahi/_hardware-configuration.nix
+sed -i "s/ESP-PARTUUID/$esp/" modules/hosts/aurora/_reinstall-hardware.nix
+git mv -f modules/hosts/aurora/_reinstall-hardware.nix modules/hosts/aurora/_hardware-configuration.nix
+grep by-part modules/hosts/aurora/_hardware-configuration.nix
 ```
 
 It must show `nixos-luks` and the EFI partition's ID, not `ESP-PARTUUID`. Add
@@ -230,7 +230,7 @@ swap, since 16 GB of memory is too little for the Rust builds, then install:
 fallocate -l 32G /mnt/.swapfile && chmod 600 /mnt/.swapfile
 mkswap /mnt/.swapfile && swapon /mnt/.swapfile
 
-nixos-install --flake .#asahi --impure --no-root-passwd --max-jobs 2 --cores 4 \
+nixos-install --flake .#aurora --impure --no-root-passwd --max-jobs 2 --cores 4 \
   --option extra-substituters 'https://nix-community.cachix.org https://install.determinate.systems' \
   --option extra-trusted-public-keys 'nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM='
 ```

@@ -132,14 +132,14 @@
             };
           };
           personal-assistant-chatindex = {
-            Unit.Description = "Copy agent chat transcripts from asahi and x86 and index new messages for chat-search";
+            Unit.Description = "Copy agent chat transcripts from aurora and x86 and index new messages for chat-search";
             Unit.X-SwitchMethod = "keep-old";
             Service = {
               Type = "oneshot";
               Environment = environment;
               Nice = 10;
               TimeoutStartSec = "50min";
-              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-chatindex.lock ${chatSearch}/bin/chat-search refresh asahi.lan x86.lan";
+              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-chatindex.lock ${chatSearch}/bin/chat-search refresh aurora.lan x86.lan";
             };
           };
           personal-assistant-weeklyreview = {

@@ -101,7 +101,7 @@ in
             makeWrapper ${pkgs.python3}/bin/python3 $out/bin/terms \
               --add-flags ${./terms.py} \
               --prefix PATH : ${pkgs.tmux}/bin \
-              --set-default TERMS_HOSTS "asahi.lan agent.lan x86.lan"
+              --set-default TERMS_HOSTS "aurora.lan agent.lan x86.lan"
           '';
 
       packages.tmux-sessionizer = pkgs.writeShellApplication {

@@ -7,10 +7,10 @@
         HostKeyAlgorithms +ssh-rsa
 
       # A key mismatch fails instead of prompting, which on KDE pops ksshaskpass over the screen.
-      Host asahi agent x86 asahi.lan agent.lan x86.lan 100.125.81.50 100.84.155.23 100.75.113.17
+      Host aurora asahi agent x86 aurora.lan asahi.lan agent.lan x86.lan 100.125.81.50 100.84.155.23 100.75.113.17
         StrictHostKeyChecking yes
         UpdateHostKeys no
-      Host asahi asahi.lan
+      Host aurora aurora.lan asahi asahi.lan
         HostName 100.125.81.50
       Host agent agent.lan
         HostName 100.84.155.23
@@ -19,8 +19,10 @@
     '';
 
     programs.ssh.knownHosts = {
-      asahi = {
+      aurora = {
         hostNames = [
+          "aurora"
+          "aurora.lan"
           "asahi"
           "asahi.lan"
           "100.125.81.50"
@@ -95,7 +97,7 @@
         "proc_mem.force_override=never"
 
         "iommu.passthrough=0"
-        # asahi's U-Boot has no PCI I/O handles, so this only prints an EFI stub error there
+        # aurora's U-Boot has no PCI I/O handles, so this only prints an EFI stub error there
       ]
       ++ lib.optionals (!pkgs.stdenv.hostPlatform.isAarch64) [
         "efi=disable_early_pci_dma"

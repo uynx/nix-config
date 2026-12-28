@@ -27,13 +27,13 @@ def pane(sock, pid, cmd, cwd):
 
 class Names(unittest.TestCase):
     def names(self, panes):
-        terms.name_all(panes, "asahi", "/home/u")
+        terms.name_all(panes, "aurora", "/home/u")
         return [p["name"] for p in panes]
 
     def test_host_folder_program(self):
         self.assertEqual(
             self.names([pane("term", "%0", "claude", "/home/u/nix-config")]),
-            ["asahi-nix-config-claude"],
+            ["aurora-nix-config-claude"],
         )
 
     def test_home_and_root(self):
@@ -42,13 +42,13 @@ class Names(unittest.TestCase):
                 pane("term", "%0", "fish", "/home/u"),
                 pane("term", "%1", "fish", "/"),
             ]),
-            ["asahi-home-fish", "asahi-root-fish"],
+            ["aurora-home-fish", "aurora-root-fish"],
         )
 
     def test_nix_wrapper_and_odd_characters(self):
         self.assertEqual(
             self.names([pane("term", "%0", ".yazi-wrapped", "/x/my dir (1)")]),
-            ["asahi-my_dir_1_-yazi"],
+            ["aurora-my_dir_1_-yazi"],
         )
 
     def test_twins_take_their_pane_number(self):
@@ -59,9 +59,9 @@ class Names(unittest.TestCase):
                 pane("term", "%8", "nvim", "/home/u/dotfiles"),
             ]),
             [
-                "asahi-dotfiles-claude-3",
-                "asahi-dotfiles-claude-7",
-                "asahi-dotfiles-nvim",
+                "aurora-dotfiles-claude-3",
+                "aurora-dotfiles-claude-7",
+                "aurora-dotfiles-nvim",
             ],
         )
 
@@ -71,27 +71,27 @@ class Names(unittest.TestCase):
                 pane("lane3", "%0", "claude", "/home/u/pm"),
                 pane("lane4", "%0", "claude", "/home/u/pm"),
             ]),
-            ["asahi-pm-claude-lane3-0", "asahi-pm-claude-lane4-0"],
+            ["aurora-pm-claude-lane3-0", "aurora-pm-claude-lane4-0"],
         )
 
 
 class Labels(unittest.TestCase):
     def named(self, panes):
-        terms.name_all(panes, "asahi", "/home/u")
+        terms.name_all(panes, "aurora", "/home/u")
         return panes
 
     def test_label_replaces_folder_and_program(self):
         p = self.named([{**pane("term", "%0", "fish", "/home/u/x"),
                          "label": "Weather Loop!"}])[0]
-        self.assertEqual(p["name"], "asahi-Weather_Loop_")
-        self.assertEqual(p["legacy"], "asahi-x-fish")
+        self.assertEqual(p["name"], "aurora-Weather_Loop_")
+        self.assertEqual(p["legacy"], "aurora-x-fish")
 
     def test_same_label_twins_take_their_pane_number(self):
         names = [p["name"] for p in self.named([
             {**pane("term", "%3", "fish", "/a"), "label": "trader"},
             {**pane("term", "%7", "fish", "/b"), "label": "trader"},
         ])]
-        self.assertEqual(names, ["asahi-trader-3", "asahi-trader-7"])
+        self.assertEqual(names, ["aurora-trader-3", "aurora-trader-7"])
 
 
 class Rig(unittest.TestCase):
@@ -255,6 +255,14 @@ class Cli(Rig):
         r = self.terms("show", "otherbox-pm-claude", text="the caller's")
         self.assertEqual(r.stdout, "SCREEN\n")
         self.assertEqual((self.tmp / "stdin").read_text(), "")
+
+    def test_a_renamed_host_is_reached_by_its_old_pane_names(self):
+        self.fake_ssh('echo "$@"\n')
+        self.env["TERMS_HOSTS"] = f"{HOST}.lan aurora.lan"
+        r = self.terms("show", "asahi-pm-claude")
+        self.assertTrue(
+            r.stdout.endswith("aurora.lan terms --local show asahi-pm-claude\n"),
+            r.stdout + r.stderr)
 
     def test_send_to_another_host_goes_over_ssh_with_text_on_stdin(self):
         self.fake_ssh(

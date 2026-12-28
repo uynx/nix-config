@@ -6,7 +6,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 
 | Attribute | Machine | `hostName` |
 |---|---|---|
-| `asahi` | MacBook Pro, NixOS-Asahi, the primary machine | `asahi` |
+| `aurora` | MacBook Pro, NixOS on Aurora Silicon, the primary machine | `aurora` |
 | `x86` | the x86_64 desktop, GTX 1070 | `x86` |
 | `agent` | unattended assistant and trading laptop, GTX 1060 | `agent` |
 | `darwin` | the same MacBook under macOS | `MacBook-Pro` |
@@ -14,7 +14,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `waydroid` | Android-in-a-VM guest | `waydroid` |
 | `iso-x86` | x86_64 installer image (embeds `REINSTALL.md`) | none |
 
-`asahi`, `x86` and `agent` all start from the `standard` bundle, so anything added to a shared module lands on all of them at once, which is why it's worth checking what else uses a module before editing it.
+`aurora`, `x86` and `agent` all start from the `standard` bundle, so anything added to a shared module lands on all of them at once, which is why it's worth checking what else uses a module before editing it.
 
 ## Layout
 
@@ -28,14 +28,14 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `modules/system/` | Base NixOS that every host wants, with no desktop and no hardware |
 | `modules/darwin/` | The same for macOS, since nix-darwin has its own module system |
 | `modules/apps/` | One directory per program, holding every tier it needs |
-| `modules/apps/prediction-markets/` | User units for the weather trading project on `agent` and `x86`, and only its paths on `asahi` (`pm-up`, feed recorders, timers and nightly tests) |
+| `modules/apps/prediction-markets/` | User units for the weather trading project on `agent` and `x86`, and only its paths on `aurora` (`pm-up`, feed recorders, timers and nightly tests) |
 | `modules/apps/personal-assistant/` | Agent-only assistant stack: SimpleX CLI, engine runner (`bridge.ts`), WireGuard browser netns, `chat-search` and timers |
 | `modules/apps/agent-browser/` | The AI's own headless Chromium on every host (`assistant-browser run`, `assistant-browser-direct run`, the Agent Browser window for sign-ins), started on first use; Brave on `darwin` |
 | `modules/apps/archmap/` | `archmap`, the one tool that writes each repo's as-built section of `ARCHITECTURE.md` from its code (`gen`) and fails when code and the hand-written Mermaid design disagree (`check`); `archmap --help` holds the design syntax |
-| `modules/apps/assistant-ssh/` | Key-only SSH access to asahi through the trusted Tailscale interface |
-| `modules/apps/minecraft-server/` | Asahi-only Fabric server for the 26.4.1 world: pinned mods, user unit started at boot, its playit.gg tunnel, and the open port |
-| `modules/apps/brave-vpn-tz/` | Asahi-only user service that keeps Brave's time zone on the Obscura exit's and relaunches Brave when it moves |
-| `modules/apps/site-block/` | Managed Brave policy, DNS filter and build assertion blocking unfiltered browsers on `asahi`, `x86` and `darwin` |
+| `modules/apps/assistant-ssh/` | Key-only SSH access to aurora through the trusted Tailscale interface |
+| `modules/apps/minecraft-server/` | Aurora-only Fabric server for the 26.4.1 world: pinned mods, user unit started at boot, its playit.gg tunnel, and the open port |
+| `modules/apps/brave-vpn-tz/` | Aurora-only user service that keeps Brave's time zone on the Obscura exit's and relaunches Brave when it moves |
+| `modules/apps/site-block/` | Managed Brave policy, DNS filter and build assertion blocking unfiltered browsers on `aurora`, `x86` and `darwin` |
 | `modules/bundles/` | The switches a host flips, one line each covering both tiers, plus the Home Manager base wiring |
 | `modules/wallpapers/` | The wallpaper image, referenced by the desktop bundles |
 
@@ -45,7 +45,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 
 ## The two platforms
 
-`mkBundle` returns both a NixOS module and a darwin module from one definition, because the Home Manager half is usually identical and only the system half differs. This makes `modules/hosts/darwin/` read just like `modules/hosts/asahi/`, with the same bundle names on one line each, so moving a component between machines is just moving a line. When the home tier differs by an entry or two, `homeLinux` and `homeDarwin` add to the shared `home` list instead of restating it, so a bundle is always one `mkBundle` call and never two.
+`mkBundle` returns both a NixOS module and a darwin module from one definition, because the Home Manager half is usually identical and only the system half differs. This makes `modules/hosts/darwin/` read just like `modules/hosts/aurora/`, with the same bundle names on one line each, so moving a component between machines is just moving a line. When the home tier differs by an entry or two, `homeLinux` and `homeDarwin` add to the shared `home` list instead of restating it, so a bundle is always one `mkBundle` call and never two.
 
 Everything portable is shared as it is. When a package only exists on one platform, the app module absorbs that difference with a `lib.optional stdenv.hostPlatform.isLinux` beside the package and a cask in `darwin.nix`, so the hosts never have to branch. An app only splits into two files when the platforms share no structure at all, the way `apps/launchers/` does with a different browser binary and different window handling, and whatever text the two halves still have in common goes in an `_`-prefixed file beside them instead of in both. A single package name that differs stays a ternary.
 
@@ -53,11 +53,11 @@ Three rules keep this working. First, a module should never branch on `pkgs`, be
 
 ## Adding or removing a component
 
-Adding or removing a component is one line in `modules/hosts/<host>/default.nix`. If I delete `ai`, every AI CLI, its skills wiring and dictation are gone. `reb switch` flips the host's `desktop` file (on `asahi`, `x86` and `agent`) between `niri` and `kde`, so the compositor, greeter, bar and GTK theme all change together, and then it rebuilds and reboots.
+Adding or removing a component is one line in `modules/hosts/<host>/default.nix`. If I delete `ai`, every AI CLI, its skills wiring and dictation are gone. `reb switch` flips the host's `desktop` file (on `aurora`, `x86` and `agent`) between `niri` and `kde`, so the compositor, greeter, bar and GTK theme all change together, and then it rebuilds and reboots.
 
 | Bundle | Contents | macOS |
 |---|---|---|
-| `standard` | Base set of bundles shared by `asahi`, `x86` and `agent` | no |
+| `standard` | Base set of bundles shared by `aurora`, `x86` and `agent` | no |
 | `desktopNiri` | niri, sddm-astronaut greeter, noctalia, GTK theme, screen utils, Wayscriber (`apps/wayscriber/`), `ananicy` | no |
 | `desktopKde` | Plasma 6, sddm, spectacle | no |
 | `desktopMacos` | Paneru or AeroSpace (the `wm` line in the bundle picks one), SketchyBar, JankyBorders, rounded screen corners, wallpaper, file associations | only |
@@ -82,7 +82,7 @@ A few host lines are single modules instead of bundles, because a bundle around 
 
 On aarch64, apps with no stable ARM build run their official x86_64 release under FEX. They get registered in `x86Apps` (`apps/x86-emu/`), which emits a launcher into the Steam runner's FEX container with a per-app home under `~/.local/share/x86-apps/`, so this needs the `fex` runner on that host.
 
-`asahi` runs Aurora Silicon's kernel, drivers and both boot stages. `update` moves them along Aurora's `channel-testing`, the only channel it publishes. The first stage belongs to Aurora's installer and is never rewritten. When a rebuild changes the second stage (`/boot/m1n1/boot.bin`), the next boot tries the new file once: a good boot keeps it and saves the old one as `boot.bin.prev`, and a boot that fails or is not confirmed within 12 minutes goes back to the old one. Unlock the disk on that boot so it can be confirmed. Results are in `journalctl -u aurora-stage2-commit -u aurora-stage2-guard`. `aurora sleep on` and `aurora sleep off` flip `modules/hosts/asahi/platform`, rebuild and reboot: on adds deep sleep after 20 idle minutes on battery with the lid closed.
+`aurora` runs Aurora Silicon's kernel, drivers and both boot stages. `update` moves them along Aurora's `channel-testing`, the only channel it publishes. The first stage belongs to Aurora's installer and is never rewritten. When a rebuild changes the second stage (`/boot/m1n1/boot.bin`), the next boot tries the new file once: a good boot keeps it and saves the old one as `boot.bin.prev`, and a boot that fails or is not confirmed within 12 minutes goes back to the old one. Unlock the disk on that boot so it can be confirmed. Results are in `journalctl -u aurora-stage2-commit -u aurora-stage2-guard`. `aurora sleep on` and `aurora sleep off` flip `modules/hosts/aurora/platform`, rebuild and reboot: on adds deep sleep after 20 idle minutes on battery with the lid closed.
 
 If the laptop still does not start after a boot file change:
 
@@ -91,11 +91,11 @@ If the laptop still does not start after a boot file change:
 3. In its `m1n1` folder, copy `boot.bin.prev` over `boot.bin`, or `boot.bin.aurora` (the installer's own) when there is no `.prev`. Delete `aura-try` at the top of the partition if it is there, then unmount it.
 4. Restart. The boot menu keeps 2 entries, so the previous system is there too.
 
-Docker on `asahi` starts on demand and needs `sudo`. A build assertion in `system/user.nix` refuses any user in the `docker` or `libvirtd` group.
+Docker on `aurora` starts on demand and needs `sudo`. A build assertion in `system/user.nix` refuses any user in the `docker` or `libvirtd` group.
 
 Every bundle needs `homeManagerBase` on either platform, since it carries the Home Manager wiring and the `shellHooks` option declarations.
 
-On `asahi`, Claude Code, Codex, Grok, Antigravity and OpenCode run in a box (`agentBox.hide`) that hides the sops key, the SSH key file, the browser profiles and Bitwarden from them and everything they start. Git and SSH work through the SSH agent, `secretspec` runs outside the box, and `outside-box <command>` runs any other command outside. The box stops programs that read files looking for keys; it does not stop an agent that asks for `outside-box`. `sudo` does not work inside. `AGENT_BOX=off claude` (or any of the others) starts without it.
+On `aurora`, Claude Code, Codex, Grok, Antigravity and OpenCode run in a box (`agentBox.hide`) that hides the sops key, the SSH key file, the browser profiles and Bitwarden from them and everything they start. Git and SSH work through the SSH agent, `secretspec` runs outside the box, and `outside-box <command>` runs any other command outside. The box stops programs that read files looking for keys; it does not stop an agent that asks for `outside-box`. `sudo` does not work inside. `AGENT_BOX=off claude` (or any of the others) starts without it.
 
 The AI tools are pinned by hash in `modules/apps/ai-tools/pins.json`: `claude-code`, `codex` and `grok` for every machine, plus `antigravity-cli`, `opencode` and the T3 Code desktop app for the Mac. `update-ai-clis` runs as part of `update` and moves every pin to the vendor's newest release on either platform, and the next `reb` installs it. On Linux it also rolls `agy`, `opencode` and `t3` into `~/.local/bin`, which takes effect at once.
 
