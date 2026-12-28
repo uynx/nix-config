@@ -1,8 +1,8 @@
 {
   "wheel": {
-    "version": "0.3.43",
-    "url": "https://files.pythonhosted.org/packages/46/a2/ed1464e19453e847f735e437dd3e20f42595c655902a4169eee7d722d12d/fermion_research-0.3.43-py3-none-any.whl",
-    "hash": "sha256-OTsLVkrbsRvOv6hyBf+bXcmv8s3Huqtfv/JBM8J3SnA="
+    "version": "0.3.45",
+    "url": "https://files.pythonhosted.org/packages/5c/1f/b53f04e035bc5fb8a9ee079e6d63a58a2725a9d2607b2dd349bc956bb701/fermion_research-0.3.45-py3-none-any.whl",
+    "hash": "sha256-Md06WCoq+if4mGjB2rbNoIvEULJYnHj/pxO3tpnyaUs="
   },
   "model": {
     "rev": "3e6ab3a81d73b4d424ff34cc72535deb606378ef",

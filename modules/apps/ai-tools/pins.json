@@ -16,11 +16,11 @@
     }
   },
   "grok": {
-    "version": "1.0.116",
+    "version": "1.0.121",
     "hash": {
-      "aarch64-linux": "sha256-psotDZNXm08DUDfnkeDCB5kppMkFzmGm/gN86CY28Hw=",
-      "x86_64-linux": "sha256-lrfUNtdAXri02lrV/Z+XyQC41jF1aCqkHbEZpewcKcA=",
-      "aarch64-darwin": "sha256-+aYbsoDU+ZlQVZhv8x1/gC/Uh31l/UCC4SqYyH1uCA8="
+      "aarch64-linux": "sha256-un1JnQxfrV8dR0dANVPAfxYXVyEzeZoQyEiJbRO+WVs=",
+      "x86_64-linux": "sha256-tIoDwKYiFQkeIIjqp8S7PXfOVra2UJ0tMI7bk2qDk3Q=",
+      "aarch64-darwin": "sha256-tNbFemWpjoOYgrdIfpxLraKatvOinf5okYDIpeITABA="
     }
   },
   "antigravity-cli": {
