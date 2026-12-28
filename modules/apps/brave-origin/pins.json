@@ -1,5 +1,9 @@
 {
   "version": "1.101.68",
   "arm64": "sha256-Wd0l9Hqg6wAF3XsOTR2R3YmP+LO9N+I6+LqiprZereA=",
-  "amd64": "sha256-qlt/Qy4VhN+QamFhoxRrMHM3zRCNCjZOHBr6KtAMhs8="
+  "amd64": "sha256-qlt/Qy4VhN+QamFhoxRrMHM3zRCNCjZOHBr6KtAMhs8=",
+  "widevine": {
+    "version": "159.0.8154.112-1",
+    "arm64": "sha256-Uy7becNHQvLBpHRYGsUZwLy5+gqUKOaapYEzTlJkbVs="
+  }
 }

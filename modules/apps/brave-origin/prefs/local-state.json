@@ -1,5 +1,6 @@
 {
   "brave": {
+    "widevine_opted_in": true,
     "ad_block": {
       "checked_all_default_regions": true,
       "regional_filters": {

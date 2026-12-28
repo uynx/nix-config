@@ -65,6 +65,15 @@ let
 
   hash = pins.${arch};
 
+  widevineSrc =
+    if stdenv.hostPlatform.system == "aarch64-linux" then
+      fetchurl {
+        url = "https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${pins.widevine.version}_arm64.deb";
+        hash = pins.widevine.arm64;
+      }
+    else
+      null;
+
   deps = [
     alsa-lib
     at-spi2-atk
@@ -171,6 +180,12 @@ stdenv.mkDerivation {
 
     ln -sf ${xdg-utils}/bin/xdg-settings $out/opt/brave.com/brave-origin/xdg-settings
     ln -sf ${xdg-utils}/bin/xdg-mime $out/opt/brave.com/brave-origin/xdg-mime
+  ''
+  + lib.optionalString (widevineSrc != null) ''
+    dpkg-deb --fsys-tarfile ${widevineSrc} \
+      | tar -xf - -C $out/opt/brave.com/brave-origin --strip-components=4 ./opt/google/chrome/WidevineCdm
+  ''
+  + ''
 
     runHook postInstall
   '';
