@@ -256,14 +256,6 @@ class Cli(Rig):
         self.assertEqual(r.stdout, "SCREEN\n")
         self.assertEqual((self.tmp / "stdin").read_text(), "")
 
-    def test_a_renamed_host_is_reached_by_its_old_pane_names(self):
-        self.fake_ssh('echo "$@"\n')
-        self.env["TERMS_HOSTS"] = f"{HOST}.lan aurora.lan"
-        r = self.terms("show", "asahi-pm-claude")
-        self.assertTrue(
-            r.stdout.endswith("aurora.lan terms --local show asahi-pm-claude\n"),
-            r.stdout + r.stderr)
-
     def test_send_to_another_host_goes_over_ssh_with_text_on_stdin(self):
         self.fake_ssh(
             f'echo "$@" > {self.tmp}/argv\ncat > {self.tmp}/stdin\n')

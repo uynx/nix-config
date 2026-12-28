@@ -21,8 +21,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HOST = os.uname().nodename.split(".")[0]
-# Drop once the laptop has rebuilt as aurora: until then its panes say asahi.
-RENAMED = {"asahi": "aurora"}
 FIELDS = ("pane_id", "pane_current_command", "pane_current_path",
           "window_activity", "pane_title", "@label")
 FMT = "\t".join("#{%s}" % f for f in FIELDS)
@@ -154,7 +152,6 @@ def main(args):
         return everywhere(hosts)
     verb, name, rest = args[0], args[1], args[2:]
     owner = name.split("-")[0]
-    owner = RENAMED.get(owner, owner)
     for host in hosts:
         short = host.split(".")[0]
         if short == owner != HOST:

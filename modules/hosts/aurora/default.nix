@@ -1,8 +1,5 @@
 { self, inputs, ... }:
 {
-  # Until the laptop has rebuilt under its new name, its plain `reb` still asks for this one.
-  flake.nixosConfigurations.asahi = self.nixosConfigurations.aurora;
-
   flake.nixosConfigurations.aurora = inputs.nixpkgs.lib.nixosSystem {
     system = "aarch64-linux";
     specialArgs = { inherit inputs; };
@@ -91,21 +88,6 @@
         home-manager.users.${self.lib.user.name}.home.sessionVariables.GSK_RENDERER = "gl";
       }
       { home-manager.users.${self.lib.user.name}.imports = [ self.homeModules.braveVpnTz ]; }
-      {
-        home-manager.users.${self.lib.user.name} =
-          { lib, ... }:
-          {
-            # Browsers refuse a profile whose leftover lock names another host. Drop after the first boot as aurora.
-            home.activation.clearOldHostLocks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-              for lock in ~/.config/*/SingletonLock ~/.config/BraveSoftware/*/SingletonLock ~/.local/share/agent-browser/*/SingletonLock; do
-                owner=$(readlink "$lock" || true)
-                case $owner in
-                  asahi-*) kill -0 "''${owner##*-}" 2>/dev/null || run rm "$lock" ;;
-                esac
-              done
-            '';
-          };
-      }
       {
         home-manager.users.${self.lib.user.name} =
           { config, ... }:
