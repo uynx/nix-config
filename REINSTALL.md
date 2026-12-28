@@ -335,7 +335,9 @@ memory vault's Minecraft note with
 `nmcli connection modify <network> wifi.cloned-mac-address <mac>`, then reconnect.
 
 The copies may hold older versions of tracked files, so run `git status` in
-`~/prediction_markets` and `git restore` what should match GitHub. Anything else
+`~/prediction_markets` and `git restore` what should match GitHub. The archive also
+brings back files deleted from the repo since it was made: remove an untracked one
+only when `git log --all --find-object=$(git hash-object <file>)` finds it. Anything else
 from the old home folder is in `/data/asahi-backup/home`; copy back at least
 `school`, `projects`, `Pictures`, `Desktop`, `Documents` and `.t3` with `rsync -a agent:/data/asahi-backup/home/<dir> ~/`.
 Run every copy as a `systemd-run --user` unit so it survives the terminal or agent session, and
