@@ -3,7 +3,7 @@ export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10'
 stuck=()
 
 sync_one() {
-  local repo=$1 name pulled=0 pushed=0 behind ahead files dirty note= err
+  local repo=$1 name pulled=0 pushed=0 behind ahead files dirty note='' err
   name=$(basename "$repo")
   g() { git -C "$repo" "$@"; }
 
