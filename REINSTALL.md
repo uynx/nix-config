@@ -28,7 +28,7 @@ What is known and what is not:
 
 ## 1. Last copies, in Linux
 
-The backups of 27 December 2026 are in `/data/asahi-backup` on `agent`: the home
+The backups of 27 December 2026 are in `/data/aurora-backup` on `agent`: the home
 folder, the trading files and the Minecraft server, which is also in
 `~/gdrive/minecraft-server`. If this Mac was used since then, run this right
 before leaving Linux. It stops the trading scheduler and the server, so nothing
@@ -39,10 +39,10 @@ systemctl --user stop pm-sched minecraft-server
 cd ~/prediction_markets
 find . \( -name target -o -name .venv -o -name .devenv -o -name __pycache__ -o -path ./.git \) -prune \
   -o -type f -newerct '2026-12-24 11:41:00' -printf '%P\n' > /tmp/pm.list
-rsync -az --files-from=/tmp/pm.list ./ agent:/data/asahi-backup/prediction_markets-since-1224/
-rsync -anc --files-from=/tmp/pm.list --out-format='%n' ./ agent:/data/asahi-backup/prediction_markets-since-1224/ | grep -v '/$'
-tar -C ~/.local/state -cf - minecraft-server | zstd -T0 | ssh agent 'cat > /data/asahi-backup/minecraft-server-final.tar.zst'
-ssh agent 'zstd -t /data/asahi-backup/minecraft-server-final.tar.zst'
+rsync -az --files-from=/tmp/pm.list ./ agent:/data/aurora-backup/prediction_markets-since-1224/
+rsync -anc --files-from=/tmp/pm.list --out-format='%n' ./ agent:/data/aurora-backup/prediction_markets-since-1224/ | grep -v '/$'
+tar -C ~/.local/state -cf - minecraft-server | zstd -T0 | ssh agent 'cat > /data/aurora-backup/minecraft-server-final.tar.zst'
+ssh agent 'zstd -t /data/aurora-backup/minecraft-server-final.tar.zst'
 ```
 
 The second `rsync` lists files that differ, so it should print nothing. Then:
@@ -316,16 +316,16 @@ Trading files, then the Minecraft server, from `agent`:
 
 ```bash
 git clone git@github.com:uynx/prediction_markets.git ~/prediction_markets
-ssh agent 'cat /data/asahi-backup/prediction_markets-asahi-only.tar.zst' | tar --zstd -xf - -C ~/prediction_markets
-rsync -a agent:/data/asahi-backup/prediction_markets-since-1224/ ~/prediction_markets/
+ssh agent 'cat /data/aurora-backup/prediction_markets-aurora-only.tar.zst' | tar --zstd -xf - -C ~/prediction_markets
+rsync -a agent:/data/aurora-backup/prediction_markets-since-1224/ ~/prediction_markets/
 
-f=$(ssh agent 'ls -t /data/asahi-backup/minecraft-server-*.tar.zst | head -1')
+f=$(ssh agent 'ls -t /data/aurora-backup/minecraft-server-*.tar.zst | head -1')
 mkdir ~/.local/state/mc-restore
 ssh agent "cat $f" | tar --zstd -xf - -C ~/.local/state/mc-restore
 systemctl --user stop minecraft-server
 mv ~/.local/state/minecraft-server ~/.local/state/minecraft-server.fresh
 mv ~/.local/state/mc-restore/minecraft-server ~/.local/state/
-rsync -a agent:/data/asahi-backup/home/.local/state/minecraft-playit ~/.local/state/
+rsync -a agent:/data/aurora-backup/home/.local/state/minecraft-playit ~/.local/state/
 systemctl --user start minecraft-server
 ```
 
@@ -338,8 +338,8 @@ The copies may hold older versions of tracked files, so run `git status` in
 `~/prediction_markets` and `git restore` what should match GitHub. The archive also
 brings back files deleted from the repo since it was made: remove an untracked one
 only when `git log --all --find-object=$(git hash-object <file>)` finds it. Anything else
-from the old home folder is in `/data/asahi-backup/home`; copy back at least
-`school`, `projects`, `Pictures`, `Desktop`, `Documents` and `.t3` with `rsync -a agent:/data/asahi-backup/home/<dir> ~/`.
+from the old home folder is in `/data/aurora-backup/home`; copy back at least
+`school`, `projects`, `Pictures`, `Desktop`, `Documents` and `.t3` with `rsync -a agent:/data/aurora-backup/home/<dir> ~/`.
 Run every copy as a `systemd-run --user` unit so it survives the terminal or agent session, and
 leave the Tailscale address alone until they finish, since changing it cuts them.
 
