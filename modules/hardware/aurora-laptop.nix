@@ -1,5 +1,5 @@
 _: {
-  flake.nixosModules.hardwareAsahi = { lib, ... }: {
+  flake.nixosModules.hardwareAuroraLaptop = { lib, ... }: {
     boot = {
       loader.systemd-boot = {
         enable = true;

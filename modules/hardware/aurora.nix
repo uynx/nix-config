@@ -147,7 +147,7 @@
             }
           ))
           {
-            # It makes every lid close sleep, on the charger too, over the logind settings in asahi.nix.
+            # It makes every lid close sleep, on the charger too, over the logind settings in aurora-laptop.nix.
             aurora-m5-sleep-policy.enable = false;
             # The keyboard light has no off setting of its own, so it follows the screen's.
             aurora-kbd-light = {

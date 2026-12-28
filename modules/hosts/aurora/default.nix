@@ -7,7 +7,7 @@
       standard
       siteBlock
       assistantSsh
-      hardwareAsahi
+      hardwareAuroraLaptop
       cpuBatteryCap
       predictionMarkets
       minecraftServer
