@@ -155,8 +155,8 @@ binds {
     Mod+Alt+L { spawn "loginctl" "lock-session"; }
 
     // Window management
-    Mod+W { close-window; }
-    Mod+Q { close-window; }
+    Mod+W allow-inhibiting=false { close-window; }
+    Mod+Q allow-inhibiting=false { close-window; }
     Mod+V { toggle-window-floating; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
