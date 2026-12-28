@@ -227,7 +227,8 @@
           case fix
               sudo rm -f /var/lib/obscura-off
               and sudo systemctl restart dnscrypt-proxy.service obscura.service
-              and obscura-connect
+              and sudo systemctl restart obscura-connect.service
+              and obscura status
           case off
               sudo touch /var/lib/obscura-off
               and sudo systemctl stop obscura.service obscura-lockdown.service
@@ -236,7 +237,8 @@
               sudo rm -f /var/lib/obscura-off
               and sudo systemctl start obscura-lockdown.service obscura.service
               and sudo systemctl restart dnscrypt-proxy.service
-              and obscura-connect
+              and sudo systemctl restart obscura-connect.service
+              and obscura status
           case '*/*'
               timeout 30 obscura-connect-city (string split / -- $argv[1])
           case '*'
