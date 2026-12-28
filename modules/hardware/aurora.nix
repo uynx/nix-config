@@ -29,6 +29,12 @@
         loader.systemd-boot.extraFiles."m1n1/boot.bin" =
           "${minimal.config.system.build.auroraStage2}/boot.bin";
 
+        # The default GPU driver renders several times slower on 27.2 GPU firmware. Set both or neither.
+        kernelParams = [
+          "aurora.g13_g14_support=0"
+          "drm_aurora.g13_g14_support=1"
+        ];
+
         # Without keystore_only this driver rewrites Secure Enclave records macOS also uses.
         extraModprobeConfig = "options apple_sep keystore_only=1 xart_guard=2";
         blacklistedKernelModules = [ "apple_sep" ];
