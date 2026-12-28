@@ -25,7 +25,7 @@
           "asahi.lan"
           "100.125.81.50"
         ];
-        publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAqd86kS4UHf+riQoCRP7vAEYUbkt3tJZUitUl8QvCa9";
+        publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILqwLZ+mRZzNrXcVr5sJ92A/WG1tFXVaxRYe21f8zakS";
       };
       agent = {
         hostNames = [

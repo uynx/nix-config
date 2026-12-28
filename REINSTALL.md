@@ -288,7 +288,22 @@ Drive mount, and only an inactive unit to show for it.
 git clone git@github.com:uynx/dotfiles ~/dotfiles
 git clone git@github.com:uynx/ai_memory ~/ai_memory
 cd ~/nix-config && reb
+sudo systemctl restart tailscaled-autoconnect
 ```
+
+The system secrets, the Tailscale auth key among them, are written only when NixOS
+activates, so at the first boot Tailscale waits forever on a login link; the
+restart after `reb` lets it use the key.
+
+The new install is a new machine to the tailnet and to SSH:
+
+* In the [Tailscale admin console](https://login.tailscale.com/admin/machines)
+  (sign in with GitHub as `uynx`), remove the old offline entry, rename the new
+  one with "Auto-generate from OS hostname" off, set its IPv4 to the old address
+  in `modules/apps/tailscale/default.nix`, and disable key expiry.
+* Put the new `/etc/ssh/ssh_host_ed25519_key.pub` in
+  `modules/system/security.nix` and run `reb` on `agent` and `x86`, or they
+  refuse to connect to this laptop.
 
 `reb` also commits the new disk layout. Restart once. The AI CLIs install
 themselves, the Steam container rebuilds on first launch, and rclone mounts
