@@ -33,6 +33,12 @@
       off = lib.genAttrs' [ "" "-provision" "-seat" "-selfcheck" "-sleep" "-switchtest" ] (
         n: lib.nameValuePair "speakerguardd-v2${n}" { enable = false; }
       );
+      auroraTrackpad = pkgs.fetchFromGitHub {
+        owner = "aurora-silicon";
+        repo = "alarm-aurora";
+        rev = "be012da2ee6d1a734b73100db87d07a0ed69a33e";
+        hash = "sha256-fZ4on7AnoIPKFKhpFVBuJPvs3Mp7Drryyy+6LRgUrbk=";
+      };
       # The speaker-test boot entry runs Aurora's own protection instead.
       legacySpeakers = lib.mkIf (config.specialisation != { });
     in
@@ -165,6 +171,35 @@
           }
         ];
       };
+
+      # Swapped into the finished niri, so niri itself does not compile here.
+      programs.niri.package = lib.mkForce (
+        self.packages.aarch64-linux.niri.wrap {
+          package = lib.mkForce (
+            pkgs.replaceDirectDependencies {
+              drv = pkgs.niri;
+              replacements = [
+                {
+                  oldDependency = lib.getLib pkgs.libinput;
+                  newDependency = lib.getLib (
+                    pkgs.libinput.overrideAttrs (old: {
+                      postPatch = ''
+                        ${old.postPatch or ""}
+                        for p in ${auroraTrackpad}/packages/libinput/0*.patch; do
+                          patch -p1 --fuzz=0 < "$p"
+                        done
+                      '';
+                    })
+                  );
+                }
+              ];
+            }
+            // {
+              inherit (pkgs.niri) meta version;
+            }
+          );
+        }
+      );
 
       # The hwmon number changes between boots, and noctalia needs one exact path.
       services.udev.extraRules = ''
