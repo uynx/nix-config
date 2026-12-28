@@ -39,6 +39,13 @@
         rev = "be012da2ee6d1a734b73100db87d07a0ed69a33e";
         hash = "sha256-fZ4on7AnoIPKFKhpFVBuJPvs3Mp7Drryyy+6LRgUrbk=";
       };
+      upowerFix =
+        rev: hash:
+        pkgs.fetchpatch2 {
+          url = "https://github.com/aurora-silicon/upower/commit/${rev}.patch?full_index=1";
+          excludes = [ "src/linux/integration-test.py" ];
+          inherit hash;
+        };
       # The speaker-test boot entry runs Aurora's own protection instead.
       legacySpeakers = lib.mkIf (config.specialisation != { });
     in
@@ -200,6 +207,14 @@
           );
         }
       );
+
+      # Without these the battery reads several points below the Mac's own gauge.
+      services.upower.package = pkgs.upower.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          (upowerFix "1f174f0388f3144f9c0f082e0db97389f82f3d2f" "sha256-nx+8UHUky+agmKtuTwGfJ2dmfPcZLJ0p+9TZ8eV0pPk=")
+          (upowerFix "cb58ebb75f251f21fc6f2771db9d96a770a9a106" "sha256-uUByHGT8H2XNwCLTwZ7VV4MqotobPDU9nbm0TnkQ5e0=")
+        ];
+      });
 
       # The hwmon number changes between boots, and noctalia needs one exact path.
       services.udev.extraRules = ''
