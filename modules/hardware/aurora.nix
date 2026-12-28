@@ -10,8 +10,36 @@
     let
       aurora = inputs.nixos-aurora;
       minimal = aurora.nixosConfigurations.aurora-minimal.extendModules {
-        # At the full panel height the greeter's login box never draws.
-        modules = [ { boot.m1n1ExtraOptions = "chosen.aurora,show-notch=0"; } ];
+        modules = [
+          {
+            boot = {
+              # At the full panel height the greeter's login box never draws.
+              m1n1ExtraOptions = "chosen.aurora,show-notch=0";
+              loader = {
+                grub.enable = lib.mkForce false;
+                efi.efiSysMountPoint = lib.mkForce esp;
+                systemd-boot = {
+                  enable = lib.mkForce true;
+                  configurationLimit = lib.mkForce config.boot.loader.systemd-boot.configurationLimit;
+                };
+              };
+            };
+          }
+        ];
+      };
+      esp = config.boot.loader.efi.efiSysMountPoint;
+      updater = minimal.config.systemd;
+      commitUnit = name: {
+        inherit (updater.services.${name})
+          description
+          wantedBy
+          after
+          before
+          conflicts
+          unitConfig
+          serviceConfig
+          restartIfChanged
+          ;
       };
       speakers = minimal.pkgs;
       autoBrightness = "${config.users.users.${self.lib.user.name}.home}/.config/aurora-display-lightrc";
@@ -23,11 +51,22 @@
       imports = [ aurora.nixosModules.hardware ];
 
       aurora.hardware.substituter.enable = false;
+
+      system.preSwitchChecks = {
+        inherit (minimal.config.system.preSwitchChecks) aurora-stage2-dt-abi;
+        # Generations that shipped boot.bin as an extra file marked it, and the boot loader install deletes marked files.
+        keep-boot-bin = ''
+          case "$2" in
+            switch | boot) rm -f ${lib.escapeShellArg esp}/EFI/nixos/.extra-files/m1n1/boot.bin ;;
+          esac
+        '';
+      };
       environment.systemPackages = [ minimal.pkgs.aurora-diag ];
 
       boot = {
-        loader.systemd-boot.extraFiles."m1n1/boot.bin" =
-          "${minimal.config.system.build.auroraStage2}/boot.bin";
+        # Tries a changed boot.bin once and falls back if that boot fails.
+        loader.systemd-boot.extraInstallCommands =
+          minimal.config.boot.loader.systemd-boot.extraInstallCommands;
 
         # The default GPU driver renders several times slower on 27.2 GPU firmware. Set both or neither.
         kernelParams = [
@@ -70,7 +109,17 @@
           speakerguardd-v2-graph.enable = false;
           speakerguardd-v2-session.enable = false;
         };
+        timers.aurora-stage2-guard = {
+          inherit (updater.timers.aurora-stage2-guard)
+            description
+            wantedBy
+            unitConfig
+            timerConfig
+            ;
+        };
         services = off // {
+          aurora-stage2-commit = commitUnit "aurora-stage2-commit";
+          aurora-stage2-guard = commitUnit "aurora-stage2-guard";
           aurora-speaker-upgrade.enable = false;
           # It makes every lid close sleep, on the charger too, over the logind settings in asahi.nix.
           aurora-m5-sleep-policy.enable = false;
