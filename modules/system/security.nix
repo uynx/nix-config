@@ -93,6 +93,7 @@
         "init_on_free=1"
         "page_alloc.shuffle=1"
         "randomize_kstack_offset=on"
+        "debugfs=off"
         "bdev_allow_write_mounted=0"
         "proc_mem.force_override=never"
 
@@ -101,8 +102,6 @@
       ]
       ++ lib.optionals (!pkgs.stdenv.hostPlatform.isAarch64) [
         "efi=disable_early_pci_dma"
-        # Aurora keeps a new boot file only after reading debugfs, and restarts the Mac without it.
-        "debugfs=off"
       ];
 
       blacklistedKernelModules = [
