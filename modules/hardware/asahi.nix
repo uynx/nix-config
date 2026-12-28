@@ -7,17 +7,8 @@ _: {
       };
       initrd.luks.devices.cryptroot.allowDiscards = true;
 
-      initrd.kernelModules = [
-        "lz4"
-        "lz4_compress"
-      ];
-      kernelModules = [
-        "lz4"
-        "lz4_compress"
-      ];
       kernelParams = [
         "zswap.enabled=1"
-        "zswap.compressor=zstd"
         "zswap.max_pool_percent=25"
         "zswap.shrinker_enabled=1"
       ];
@@ -34,6 +25,7 @@ _: {
     };
 
     systemd = {
+      # zstd is a module in Aurora's kernel, so the boot parameter comes too early and falls back to lzo.
       tmpfiles.rules = [ "w /sys/module/zswap/parameters/compressor - - - - zstd" ];
 
       services.display-manager.serviceConfig.TimeoutStartSec = "60s";
