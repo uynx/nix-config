@@ -57,7 +57,7 @@
         # Generations that shipped boot.bin as an extra file marked it, and the boot loader install deletes marked files.
         keep-boot-bin = ''
           case "$2" in
-            switch | boot) rm -f ${lib.escapeShellArg esp}/EFI/nixos/.extra-files/m1n1/boot.bin ;;
+            switch | boot) ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg esp}/EFI/nixos/.extra-files/m1n1/boot.bin ;;
           esac
         '';
       };
