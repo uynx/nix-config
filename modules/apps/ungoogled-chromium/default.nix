@@ -37,12 +37,19 @@
       '';
     };
 
-  flake.nixosModules.ungoogledChromium.environment.etc."chromium/policies/recommended/search.json".text =
-    builtins.toJSON {
-      DefaultSearchProviderEnabled = true;
-      DefaultSearchProviderName = "Brave";
-      DefaultSearchProviderKeyword = "brave";
-      DefaultSearchProviderSearchURL = "https://search.brave.com/search?q={searchTerms}";
-      DefaultSearchProviderSuggestURL = "https://search.brave.com/api/suggest?q={searchTerms}";
+  flake.nixosModules.braveSearch.environment.etc =
+    let
+      policy.text = builtins.toJSON {
+        DefaultSearchProviderEnabled = true;
+        DefaultSearchProviderName = "Brave";
+        DefaultSearchProviderKeyword = "brave";
+        DefaultSearchProviderSearchURL = "https://search.brave.com/search?q={searchTerms}";
+        DefaultSearchProviderSuggestURL = "https://search.brave.com/api/suggest?q={searchTerms}";
+      };
+    in
+    {
+      # Managed, or the DuckDuckGo extension's own search setting wins.
+      "brave/policies/managed/search.json" = policy;
+      "chromium/policies/recommended/search.json" = policy;
     };
 }

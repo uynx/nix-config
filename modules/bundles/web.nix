@@ -1,7 +1,7 @@
 { self, ... }:
 let
   bundle = self.lib.mkBundle {
-    nixos = [ self.nixosModules.ungoogledChromium ];
+    nixos = [ self.nixosModules.braveSearch ];
     home = [ self.homeModules.firefox ];
     homeLinux = with self.homeModules; [
       braveOrigin
