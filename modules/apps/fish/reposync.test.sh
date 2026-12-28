@@ -106,8 +106,8 @@ fresh a
 git -C "$work/me/a" remote set-url origin "$work/nowhere.git"
 commit_in "$work/me/a" a.txt a
 run "$work/me/a"
-check "an unreachable remote is reported, not failed" \
-    '[ "$code" -eq 0 ] && has "a: offline, skipped"'
+check "an unreachable remote is reported with git's reason, not failed" \
+    '[ "$code" -eq 0 ] && has "a: fetch failed, skipped: fatal: "'
 
 fresh a b
 printf 'one\nBRANDON\nthree\n' >"$work/other/a/f"

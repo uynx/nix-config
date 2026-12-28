@@ -10,7 +10,7 @@ pull)
   g rebase --abort 2>/dev/null || true
   g add -A
   g diff --cached --quiet || g commit -q -m "rebuild $(date '+%Y-%m-%d %H:%M:%S')"
-  net fetch -q origin 2>/dev/null || { echo "Offline, skipping sync."; exit 0; }
+  err=$(net fetch -q origin 2>&1) || { echo "Fetch failed, skipping sync: ${err%%$'\n'*}"; exit 0; }
   g merge-base --is-ancestor origin/main HEAD && exit 0
   g rebase -q origin/main >/dev/null 2>&1 || { g rebase --abort; exit 3; }
   ;;

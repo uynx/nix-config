@@ -3,11 +3,11 @@ export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10'
 stuck=()
 
 sync_one() {
-  local repo=$1 name pulled=0 pushed=0 behind ahead files dirty note=
+  local repo=$1 name pulled=0 pushed=0 behind ahead files dirty note= err
   name=$(basename "$repo")
   g() { git -C "$repo" "$@"; }
 
-  g fetch -q origin 2>/dev/null || { echo "$name: offline, skipped"; return; }
+  err=$(g fetch -q origin 2>&1) || { echo "$name: fetch failed, skipped: ${err%%$'\n'*}"; return; }
   read -r ahead behind < <(g rev-list --left-right --count HEAD...origin/main)
 
   if [ "$behind" -gt 0 ]; then
