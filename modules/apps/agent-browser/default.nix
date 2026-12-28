@@ -73,6 +73,8 @@
       headed = "${chromium} --ozone-platform-hint=auto";
       openWindow = pkgs.writeShellScript "agent-browser-open-window" ''
         ${systemctl} --user stop ${toString units}
+        # Chromium moves itself into its own scope, so stopping the unit leaves the headless browser holding the profile.
+        ${pkgs.procps}/bin/pkill -f -- "--user-data-dir=${profile} .*--headless" || true
         ${prepare}
         exec ${pkgs.util-linux}/bin/flock -w 60 ${lock} ${headed} "$@"
       '';
