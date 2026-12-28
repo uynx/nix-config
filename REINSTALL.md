@@ -258,10 +258,14 @@ Unlock the disk with the step 5 passphrase and log in as `uynx`. Everything work
 except secrets.
 
 ```fish
-bw login && bw unlock
+bw login
+set -x BW_SESSION (bw unlock --raw)
 bw get notes 'sops age key' | install -Dm600 /dev/stdin ~/.config/sops/age/keys.txt
-systemctl --user restart sops-nix.service
+test -s ~/.config/sops/age/keys.txt; and systemctl --user restart sops-nix.service
 ```
+
+`bw unlock` alone only prints the session token, so `bw get` would find the vault
+locked and write an empty key.
 
 If `bw unlock` says `The decryption operation failed` with the right password,
 run `bw logout && bw login`.
@@ -346,7 +350,8 @@ curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix 
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 # new terminal, so nix is on PATH
 nix shell nixpkgs#bitwarden-cli nixpkgs#gh
-bw login && bw unlock
+bw login
+export BW_SESSION="$(bw unlock --raw)"
 bw get notes 'sops age key' | install -Dm600 /dev/stdin ~/.config/sops/age/keys.txt
 gh auth login
 git clone https://github.com/uynx/nix-config.git ~/nix-config

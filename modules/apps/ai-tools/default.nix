@@ -191,7 +191,7 @@
           roll() {
             name=$1
             shift
-            if [ -n "$missingOnly" ] && command -v "$name" >/dev/null 2>&1; then
+            if [ -n "$missingOnly" ] && [ -x "${home}/.local/bin/$name" ]; then
               return
             fi
             before=$(get_ver "$name" || true)
@@ -239,7 +239,7 @@
             rm -rf "$tmp"
           }
 
-          if command -v agy >/dev/null 2>&1; then
+          if [ -x "${home}/.local/bin/agy" ]; then
             roll agy agy update &
           else
             roll agy install_agy &
