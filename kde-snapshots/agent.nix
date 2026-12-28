@@ -15,7 +15,7 @@
       kmix.mute = "Volume Mute";
       kmix.push_to_talk = [ ];
       ksmserver."Halt Without Confirmation" = [ ];
-      ksmserver."Lock Session" = ["Meta+Ctrl+Q" "Screensaver"];
+      ksmserver."Lock Session" = ["Screensaver" "Meta+Ctrl+Q"];
       ksmserver."Log Out" = "Ctrl+Alt+Del";
       ksmserver."Log Out Without Confirmation" = [ ];
       ksmserver.LogOut = [ ];
@@ -106,7 +106,7 @@
       kwin."Walk Through Windows of Current Application Alternative (Reverse)" = [ ];
       kwin."Window Above Other Windows" = [ ];
       kwin."Window Below Other Windows" = [ ];
-      kwin."Window Close" = ["Meta+Q" "Alt+F4"];
+      kwin."Window Close" = ["Alt+F4" "Meta+Q"];
       kwin."Window Custom Quick Tile Bottom" = [ ];
       kwin."Window Custom Quick Tile Left" = [ ];
       kwin."Window Custom Quick Tile Right" = [ ];
@@ -278,7 +278,7 @@
       plasmashell."toggle do not disturb" = [ ];
       "services/brave-personal.desktop"._launch = "Meta+N";
       "services/brave-school.desktop"._launch = "Meta+M";
-      "services/com.mitchellh.ghostty.desktop"._launch = ["Meta+P" "Ctrl+Alt+T"];
+      "services/com.mitchellh.ghostty.desktop"._launch = ["Ctrl+Alt+T" "Meta+P"];
       "services/dictate.desktop"._launch = "Meta+D";
       "services/org.kde.kscreen.desktop".ShowOSD = "Display";
       "services/org.kde.spectacle.desktop".RectangularRegionScreenShot = "Meta+Shift+S";
@@ -345,7 +345,7 @@
       kwinrc.Xwayland.Scale = 1.7;
       plasma-localerc.Formats.LANG = "en_US.UTF-8";
       plasmanotifyrc."Applications/com.mitchellh.ghostty".Seen = true;
-      spectaclerc.ImageSave.lastImageSaveLocation = "file:///tmp/agent_screen2.png";
+      spectaclerc.ImageSave.lastImageSaveLocation = "file:///tmp/agent_rd_diag.png";
       spectaclerc.ImageSave.translatedScreenshotsFolder = "Screenshots";
       spectaclerc.VideoSave.translatedScreencastsFolder = "Screencasts";
     };
