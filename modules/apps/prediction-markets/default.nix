@@ -215,10 +215,9 @@
             RestartSteps=5
             RestartMaxDelaySec=1min
           '';
-          # Home Manager refuses to link over a plain file, and the old aoa-* units were hand-placed before this module existed.
+          # Home Manager refuses to link over a plain file.
           home.activation.pmAdoptUnits = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-            for f in $HOME/.config/systemd/user/pm-*.service $HOME/.config/systemd/user/pm-*.timer $HOME/.config/systemd/user/*.wants/pm-* \
-                     $HOME/.config/systemd/user/aoa-*.service $HOME/.config/systemd/user/aoa-*.timer $HOME/.config/systemd/user/*.wants/aoa-*; do
+            for f in $HOME/.config/systemd/user/pm-*.service $HOME/.config/systemd/user/pm-*.timer $HOME/.config/systemd/user/*.wants/pm-*; do
               [ -e "$f" ] && [ ! -L "$f" ] || [ -L "$f" ] && case "$(readlink "$f")" in /nix/store/*) continue ;; esac
               [ -e "$f" ] || [ -L "$f" ] || continue
               run rm -f "$f"

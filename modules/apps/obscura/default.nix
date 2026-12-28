@@ -102,11 +102,6 @@
           connectCity
         ];
 
-        # Runs before the switch restarts units, so a VPN turned off under the old /run flag stays off.
-        system.activationScripts.obscuraOffFlag = ''
-          if [ -e /run/obscura-off ]; then touch /var/lib/obscura-off; fi
-        '';
-
         systemd.services = {
           obscura-lockdown = {
             description = "Obscura egress lockdown";
