@@ -29,12 +29,6 @@
       };
       esp = config.boot.loader.efi.efiSysMountPoint;
       autoBrightness = "${config.users.users.${self.lib.user.name}.home}/.config/aurora-display-lightrc";
-      auroraTrackpad = pkgs.fetchFromGitHub {
-        owner = "aurora-silicon";
-        repo = "alarm-aurora";
-        rev = "be012da2ee6d1a734b73100db87d07a0ed69a33e";
-        hash = "sha256-fZ4on7AnoIPKFKhpFVBuJPvs3Mp7Drryyy+6LRgUrbk=";
-      };
       upowerFix =
         rev: hash:
         pkgs.fetchpatch2 {
@@ -118,35 +112,6 @@
           };
         };
       };
-
-      # Swapped into the finished niri, so niri itself does not compile here.
-      programs.niri.package = lib.mkForce (
-        self.packages.aarch64-linux.niri.wrap {
-          package = lib.mkForce (
-            pkgs.replaceDirectDependencies {
-              drv = pkgs.niri;
-              replacements = [
-                {
-                  oldDependency = lib.getLib pkgs.libinput;
-                  newDependency = lib.getLib (
-                    pkgs.libinput.overrideAttrs (old: {
-                      postPatch = ''
-                        ${old.postPatch or ""}
-                        for p in ${auroraTrackpad}/packages/libinput/0*.patch; do
-                          patch -p1 --fuzz=0 < "$p"
-                        done
-                      '';
-                    })
-                  );
-                }
-              ];
-            }
-            // {
-              inherit (pkgs.niri) meta version;
-            }
-          );
-        }
-      );
 
       # Aurora's build lets Firefox use the video decoder; the wrapper keeps our policies.
       nixpkgs.overlays = [

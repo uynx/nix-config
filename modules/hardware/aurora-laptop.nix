@@ -47,6 +47,14 @@ _: {
       HandlePowerKey = "lock";
     };
 
+    environment.etc."libinput/local-overrides.quirks".text = ''
+      [Apple Laptop Touchpad (SPI) palm]
+      MatchUdevType=touchpad
+      MatchBus=spi
+      MatchVendor=0x05AC
+      AttrPalmSizeThreshold=1000
+    '';
+
     swapDevices = [
       {
         device = "/swapfile";
