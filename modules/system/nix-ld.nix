@@ -1,5 +1,5 @@
 {
-  flake.nixosModules.nixLd = { pkgs, ... }: {
+  flake.nixosModules.nixLd = { config, pkgs, ... }: {
     programs.nix-ld = {
       enable = true;
       libraries = with pkgs; [
@@ -19,7 +19,7 @@
         libXrandr
         libxcb
         libxkbcommon
-        mesa
+        config.hardware.graphics.package
         libgbm
         libglvnd
         expat
