@@ -79,8 +79,7 @@
               set -x NIRI_SOCKET $socks[1]
           end
           if type -q niri; and niri msg version >/dev/null 2>&1
-              # comm is truncated (".noctalia-wrapp", v4's noctalia-qs ".quickshell-wra"), so judge each by its exe.
-              for p in (pgrep -x .noctalia-wrapp) (pgrep -x .quickshell-wra)
+              for p in (pgrep -x .noctalia-wrapp)
                   set -l e (path resolve /proc/$p/exe)
                   if string match -q '*noctalia*' -- $e; and test "$e" != "$exe"
                       kill $p
