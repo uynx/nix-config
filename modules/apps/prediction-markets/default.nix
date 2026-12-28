@@ -1,6 +1,6 @@
 { self, ... }:
 {
-  # Persistent units of the weather trading project on agent and x86 (asahi takes only pm-up, its scheduler loop). Experiment arms stay
+  # Persistent units of the weather trading project on agent and x86; asahi gets only the paths and must run no trading unit. Experiment arms stay
   # transient (ops/run.sh); these are the boot entry, the recorders x86 keeps as unit files, the timers and the nightly tests.
   flake.nixosModules.predictionMarkets =
     { config, pkgs, ... }:
@@ -202,7 +202,7 @@
             or echo "unit snapshot failed; reboot continues"
           '';
           systemd.user.services =
-            common
+            (if host == "asahi" then { } else common)
             // (if host == "agent" then agentServices else { })
             // (if host == "x86" then x86Services else { });
           systemd.user.timers = if host == "agent" then agentTimers else { };

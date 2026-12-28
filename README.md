@@ -28,7 +28,7 @@ This is the configuration for all of my computers, NixOS and macOS alike, in one
 | `modules/system/` | Base NixOS that every host wants, with no desktop and no hardware |
 | `modules/darwin/` | The same for macOS, since nix-darwin has its own module system |
 | `modules/apps/` | One directory per program, holding every tier it needs |
-| `modules/apps/prediction-markets/` | User units for the weather trading project on `agent`, `x86` and `asahi` (`pm-up`, feed recorders, timers and nightly tests) |
+| `modules/apps/prediction-markets/` | User units for the weather trading project on `agent` and `x86`, and only its paths on `asahi` (`pm-up`, feed recorders, timers and nightly tests) |
 | `modules/apps/personal-assistant/` | Agent-only assistant stack: SimpleX CLI, engine runner (`bridge.ts`), WireGuard browser netns, `chat-search` and timers |
 | `modules/apps/agent-browser/` | The AI's own headless Chromium on every host (`assistant-browser run`, `assistant-browser-direct run`, the Agent Browser window for sign-ins), started on first use; Brave on `darwin` |
 | `modules/apps/archmap/` | `archmap`, the one tool that writes each repo's as-built section of `ARCHITECTURE.md` from its code (`gen`) and fails when code and the hand-written Mermaid design disagree (`check`); `archmap --help` holds the design syntax |
