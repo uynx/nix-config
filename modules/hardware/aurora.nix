@@ -208,6 +208,11 @@
         }
       );
 
+      # Aurora's build lets Firefox use the video decoder; the wrapper keeps our policies.
+      nixpkgs.overlays = [
+        (_: prev: { firefox = prev.wrapFirefox aurora.packages.aarch64-linux.firefox { }; })
+      ];
+
       # Without these the battery reads several points below the Mac's own gauge.
       services.upower.package = pkgs.upower.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
