@@ -319,12 +319,20 @@ git clone git@github.com:uynx/prediction_markets.git ~/prediction_markets
 ssh agent 'cat /data/asahi-backup/prediction_markets-asahi-only.tar.zst' | tar --zstd -xf - -C ~/prediction_markets
 rsync -a agent:/data/asahi-backup/prediction_markets-since-1224/ ~/prediction_markets/
 
-systemctl --user stop minecraft-server
 f=$(ssh agent 'ls -t /data/asahi-backup/minecraft-server-*.tar.zst | head -1')
-ssh agent "cat $f" | tar --zstd -xf - -C ~/.local/state
+mkdir ~/.local/state/mc-restore
+ssh agent "cat $f" | tar --zstd -xf - -C ~/.local/state/mc-restore
+systemctl --user stop minecraft-server
+mv ~/.local/state/minecraft-server ~/.local/state/minecraft-server.fresh
+mv ~/.local/state/mc-restore/minecraft-server ~/.local/state/
 rsync -a agent:/data/asahi-backup/home/.local/state/minecraft-playit ~/.local/state/
 systemctl --user start minecraft-server
 ```
+
+Unpack the world beside the live folder as above, since a `reb` starts the server on whatever is
+there. The router's port forwards follow the laptop's old Wi-Fi MAC: set the one recorded in the
+memory vault's Minecraft note with
+`nmcli connection modify <network> wifi.cloned-mac-address <mac>`, then reconnect.
 
 The copies may hold older versions of tracked files, so run `git status` in
 `~/prediction_markets` and `git restore` what should match GitHub. Anything else
