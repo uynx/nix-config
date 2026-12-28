@@ -308,7 +308,8 @@ The new install is a new machine to the tailnet and to SSH:
   `modules/system/security.nix` and run `reb` on `agent` and `x86`, or they
   refuse to connect to this laptop.
 
-`reb` also commits the new disk layout. Restart once. The AI CLIs install
+`reb` also commits the new disk layout. Restart once. Then switch the speakers on once, or they stay
+silent: `sudo aurora-speaker-upgrade`. The AI CLIs install
 themselves, the Steam container rebuilds on first launch, and rclone mounts
 `~/gdrive`.
 

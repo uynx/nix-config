@@ -28,11 +28,7 @@
         ];
       };
       esp = config.boot.loader.efi.efiSysMountPoint;
-      speakers = minimal.pkgs;
       autoBrightness = "${config.users.users.${self.lib.user.name}.home}/.config/aurora-display-lightrc";
-      off = lib.genAttrs' [ "" "-provision" "-seat" "-selfcheck" "-sleep" "-switchtest" ] (
-        n: lib.nameValuePair "speakerguardd-v2${n}" { enable = false; }
-      );
       auroraTrackpad = pkgs.fetchFromGitHub {
         owner = "aurora-silicon";
         repo = "alarm-aurora";
@@ -46,8 +42,6 @@
           excludes = [ "src/linux/integration-test.py" ];
           inherit hash;
         };
-      # The speaker-test boot entry runs Aurora's own protection instead.
-      legacySpeakers = lib.mkIf (config.specialisation != { });
     in
     {
       imports = [ aurora.nixosModules.hardware ];
@@ -99,84 +93,30 @@
         blacklistedKernelModules = [ "apple_sep" ];
       };
 
-      # Nobody has reported Aurora's speakerguardd on this model yet, so use Asahi's protection.
-      # Never drop interlock-apply: it keeps them locked unless the whole Asahi speaker chain is installed.
-      services.udev.packages = legacySpeakers [ speakers.speakersafetyd-nixpkgs ];
-      services.pipewire.wireplumber = legacySpeakers {
-        configPackages = [ speakers.aurora-audio-legacy-speakers ];
-        extraLv2Packages = [
-          speakers.bankstown-lv2
-          speakers.lsp-plugins
-        ];
-      };
-      environment.etc = legacySpeakers {
-        "aurora/speaker-stack.conf".text = "stack=speakersafetyd\n";
-        "aurora/wireplumber-data-dirs".text = "${
-          config.systemd.user.services.wireplumber.environment.XDG_DATA_DIRS or ""
-        }\n";
-      };
-
-      # The speaker self-check reads the amplifiers through debugfs. Remove once AID8 has a playback row upstream.
-      specialisation.speaker-test.configuration.boot = {
-        kernelParams = lib.mkAfter [ "debugfs=on" ];
-        # Sorts above the "nixos" entries in the boot menu.
-        loader.systemd-boot.sortKey = "a-speaker-test";
-      };
-
       systemd = {
-        packages = legacySpeakers [ speakers.speakersafetyd-nixpkgs ];
         paths = {
-          speakerguardd-v2-seat = legacySpeakers { enable = false; };
           aurora-kbd-light-follow = {
             wantedBy = [ "multi-user.target" ];
             pathConfig.PathChanged = autoBrightness;
           };
         };
-        user.services = legacySpeakers {
-          speakerguardd-v2-graph.enable = false;
-          speakerguardd-v2-session.enable = false;
+        services = {
+          # It makes every lid close sleep, on the charger too, over the logind settings in aurora-laptop.nix.
+          aurora-m5-sleep-policy.enable = false;
+          # The keyboard light has no off setting of its own, so it follows the screen's.
+          aurora-kbd-light = {
+            overrideStrategy = "asDropin";
+            serviceConfig.ExecCondition = "+${pkgs.writeShellScript "auto-brightness-on" ''
+              ! ${lib.getExe pkgs.ripgrep} -q '^Enabled=false' ${autoBrightness}
+            ''}";
+          };
+          aurora-kbd-light-follow = {
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${pkgs.systemd}/bin/systemctl restart aurora-kbd-light.service";
+            };
+          };
         };
-        services = lib.mkMerge [
-          (legacySpeakers (
-            off
-            // {
-              aurora-speaker-upgrade.enable = false;
-              speakersafetyd = {
-                enable = true;
-                overrideStrategy = "asDropin";
-                serviceConfig = {
-                  TimeoutStartSec = "infinity";
-                  ExecStartPre = [
-                    # Before login interlock-apply opens a session as the user, which starts the keyring locked.
-                    (pkgs.writeShellScript "wait-for-wireplumber" ''
-                      until ${pkgs.procps}/bin/pgrep -u ${self.lib.user.name} -x wireplumber >/dev/null; do
-                        ${pkgs.coreutils}/bin/sleep 1
-                      done
-                    '')
-                    "+${speakers.aurora-speaker-stack}/bin/aurora-speaker-stack interlock-apply"
-                  ];
-                };
-              };
-            }
-          ))
-          {
-            # It makes every lid close sleep, on the charger too, over the logind settings in aurora-laptop.nix.
-            aurora-m5-sleep-policy.enable = false;
-            # The keyboard light has no off setting of its own, so it follows the screen's.
-            aurora-kbd-light = {
-              overrideStrategy = "asDropin";
-              serviceConfig.ExecCondition = "+${pkgs.writeShellScript "auto-brightness-on" ''
-                ! ${lib.getExe pkgs.ripgrep} -q '^Enabled=false' ${autoBrightness}
-              ''}";
-            };
-            aurora-kbd-light-follow = {
-              serviceConfig = {
-                Type = "oneshot";
-                ExecStart = "${pkgs.systemd}/bin/systemctl restart aurora-kbd-light.service";
-              };
-            };
-          }
-        ];
       };
 
       # Swapped into the finished niri, so niri itself does not compile here.
