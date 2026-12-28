@@ -180,6 +180,10 @@ in
               '';
 
               reb.body = ''
+                if not test -s ${config.xdg.configHome}/sops/age/keys.txt
+                    echo "${config.xdg.configHome}/sops/age/keys.txt is empty or missing, so secrets, SSH and commit signing would fail. Put the age key in first (REINSTALL.md step 7)."
+                    return 1
+                end
                 ${repoSync}/bin/reposync ~/dotfiles ~/ai_memory ~/nix-config
                 or return 1
 
