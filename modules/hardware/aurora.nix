@@ -40,7 +40,7 @@
         blacklistedKernelModules = [ "apple_sep" ];
       };
 
-      # Aurora's speakerguardd refuses this Mac and holds the speakers at their floor, so use Asahi's protection.
+      # Nobody has reported Aurora's speakerguardd on this model yet, so use Asahi's protection.
       # Never drop interlock-apply: it keeps them locked unless the whole Asahi speaker chain is installed.
       services.udev.packages = [ speakers.speakersafetyd-nixpkgs ];
       services.pipewire.wireplumber = {
