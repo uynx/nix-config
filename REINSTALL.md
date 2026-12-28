@@ -291,6 +291,9 @@ cd ~/nix-config && reb
 sudo systemctl restart tailscaled-autoconnect
 ```
 
+The family repos: on `agent`, `for d in ~/family/*/*/; do echo "$d $(git -C $d remote get-url origin)"; done` lists
+them, and each is cloned to the same path here.
+
 The system secrets, the Tailscale auth key among them, are written only when NixOS
 activates, so at the first boot Tailscale waits forever on a login link; the
 restart after `reb` lets it use the key.
@@ -325,7 +328,10 @@ systemctl --user start minecraft-server
 
 The copies may hold older versions of tracked files, so run `git status` in
 `~/prediction_markets` and `git restore` what should match GitHub. Anything else
-from the old home folder is in `/data/asahi-backup/home`.
+from the old home folder is in `/data/asahi-backup/home`; copy back at least
+`school`, `projects`, `Pictures`, `Desktop`, `Documents` and `.t3` with `rsync -a agent:/data/asahi-backup/home/<dir> ~/`.
+Run every copy as a `systemd-run --user` unit so it survives the terminal or agent session, and
+leave the Tailscale address alone until they finish, since changing it cuts them.
 
 ## 9. If the new system does not start
 
