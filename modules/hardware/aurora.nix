@@ -48,11 +48,16 @@
           ./speaker-guard.patch
         ];
       };
+      testPipewire = lib.optionalAttrs config.speakerTest {
+        aurora-pipewire =
+          inputs.nixos-aurora-781.nixosConfigurations.aurora-minimal.config.services.pipewire.package;
+      };
       speakerPkgs = minimal.pkgs.extend (
         final: prev:
         {
           alsa-utils = final.aurora-alsa-utils;
         }
+        // testPipewire
         // lib.optionalAttrs config.speakerTest {
           speakerguardd-v2 = prev.speakerguardd-v2.overrideAttrs (old: {
             src = speakerFixes;
@@ -88,7 +93,7 @@
     {
       imports = [
         (import "${aurora}/modules/hardware.nix" {
-          auroraPkgs = minimal.pkgs;
+          auroraPkgs = minimal.pkgs // testPipewire;
           auroraSpeakerPkgs = speakerPkgs;
         })
         { options.speakerTest = lib.mkOption { default = false; }; }
