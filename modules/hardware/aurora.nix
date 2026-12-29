@@ -48,7 +48,7 @@
           ./speaker-guard.patch
         ];
       };
-      testPipewire = lib.optionalAttrs config.speakerTest {
+      testPipewire = {
         aurora-pipewire =
           inputs.nixos-aurora-781.nixosConfigurations.aurora-minimal.config.services.pipewire.package;
       };
