@@ -1,4 +1,4 @@
-From 4bb8fcb995e4f691362bfc745db0ca70cd7c1ce1 Mon Sep 17 00:00:00 2001
+From b9d63e53b834f1a7a36e38cf5975bea6d61e1f74 Mon Sep 17 00:00:00 2001
 From: Brandon Alexander <brandonwalex@pm.me>
 Date: Mon, 28 Dec 2026 21:35:15 -0600
 Subject: [PATCH] session: run pw-dump and pw-cli from the given PipeWire
@@ -15,12 +15,12 @@ PATH. Log once when pw-dump cannot be started.
 
 The new test fails without the change.
 ---
- packaging/session/speakerguardd-session | 17 ++++++++++++-----
+ packaging/session/speakerguardd-session | 21 +++++++++++++++------
  packaging/session/test_session.py       | 13 +++++++++++++
- 2 files changed, 25 insertions(+), 5 deletions(-)
+ 2 files changed, 28 insertions(+), 6 deletions(-)
 
 diff --git a/packaging/session/speakerguardd-session b/packaging/session/speakerguardd-session
-index ef713a07..9dcb60fc 100755
+index ef713a07..4ee86e11 100755
 --- a/packaging/session/speakerguardd-session
 +++ b/packaging/session/speakerguardd-session
 @@ -1812,8 +1812,11 @@ class MicArray:
@@ -36,7 +36,7 @@ index ef713a07..9dcb60fc 100755
          self._proc_asound = proc_asound
          self._dev_snd = dev_snd
          self.ready = False
-@@ -1840,9 +1843,13 @@ class MicArray:
+@@ -1840,10 +1843,16 @@ class MicArray:
      def _present(self):
          """Whether PipeWire has the node, None when it does not answer."""
          try:
@@ -45,14 +45,18 @@ index ef713a07..9dcb60fc 100755
 +                         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
              return any(((o.get("info") or {}).get("props") or {}).get("node.name") == self.name for o in json.loads(r.stdout))
 -        except (OSError, ValueError, subprocess.TimeoutExpired):
-+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-+            if isinstance(e, OSError) and not self.told:
+-            return None
++        except OSError as e:
++            if not self.told:
 +                log(f"mic: cannot run pw-dump ({e}): the microphone stays off")
 +                self.told = True
-             return None
++        except (ValueError, subprocess.TimeoutExpired):
++            pass
++        return None
  
      def step(self, now):
-@@ -1853,7 +1860,7 @@ class MicArray:
+         """True once the node is there. Creates it when it is missing and
+@@ -1853,7 +1862,7 @@ class MicArray:
          present = self._present()
          if present is False:
              try:
@@ -61,7 +65,7 @@ index ef713a07..9dcb60fc 100755
                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
              except (OSError, subprocess.TimeoutExpired):
                  pass
-@@ -1883,7 +1890,7 @@ def mic_main(argv):
+@@ -1883,7 +1892,7 @@ def mic_main(argv):
      signal.pthread_sigmask(signal.SIG_SETMASK, set())
      jack = MicJack(args.card)
      chain = MicChain([args.pipewire, "-c", args.chain])
