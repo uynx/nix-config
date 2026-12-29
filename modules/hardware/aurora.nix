@@ -40,51 +40,43 @@
         rev = "93d299809411edda74c76d540610239d934529fc";
         hash = "sha256-Fuu+7JOOSfcr7oNHj/vNEfNoiI8RAf7VRpWQbd/ajxA=";
       };
-      speakerSrcs = {
-        nixos = pkgs.applyPatches {
-          inherit (minimal.pkgs.speakerguardd-v2) src;
-          patches = [ speakerRow ];
-        };
-        main = pkgs.applyPatches {
-          src = speakerMain;
-          patches = [ speakerRow ];
-        };
-        both = pkgs.applyPatches {
-          src = speakerMain;
-          patches = [
-            speakerRow
-            ./speaker-both.patch
-          ];
-        };
+      speakerFixes = pkgs.applyPatches {
+        src = speakerMain;
+        patches = [
+          speakerRow
+          ./speaker-mic.patch
+          ./speaker-guard.patch
+        ];
       };
       speakerPkgs = minimal.pkgs.extend (
         final: prev:
         {
           alsa-utils = final.aurora-alsa-utils;
         }
-        // lib.optionalAttrs (config.speakerTest != null) {
-          speakerguardd-v2 = prev.speakerguardd-v2.overrideAttrs (
-            old:
-            {
-              src = speakerSrcs.${config.speakerTest};
-            }
+        // lib.optionalAttrs config.speakerTest {
+          speakerguardd-v2 = prev.speakerguardd-v2.overrideAttrs (old: {
+            src = speakerFixes;
             # Main has no wait-for-desktop unit and no real-time limit files.
-            // lib.optionalAttrs (config.speakerTest == "main") {
-              postInstall =
-                lib.concatMapStringsSep "\n"
-                  (
-                    l: if lib.hasInfix "50-speakerguardd-rt.conf" l || lib.hasInfix "v2-ready.service" l then ":" else l
-                  )
-                  (
-                    lib.splitString "\n" (lib.replaceStrings [ " speakerguardd-ready.service" ] [ "" ] old.postInstall)
-                  );
-            }
-          );
+            postInstall =
+              lib.concatMapStringsSep "\n"
+                (
+                  l: if lib.hasInfix "50-speakerguardd-rt.conf" l || lib.hasInfix "v2-ready.service" l then ":" else l
+                )
+                (
+                  lib.splitString "\n" (lib.replaceStrings [ " speakerguardd-ready.service" ] [ "" ] old.postInstall)
+                );
+          });
           aurora-speaker-upgrade = prev.aurora-speaker-upgrade.overrideAttrs {
-            src = speakerSrcs.${config.speakerTest};
+            src = speakerFixes;
           };
         }
       );
+      auroraTrackpad = pkgs.fetchFromGitHub {
+        owner = "aurora-silicon";
+        repo = "alarm-aurora";
+        rev = "4f738f47b8650a5190abbae5cb19d1e780a419cb";
+        hash = "sha256-4nsbdZ3B/n0UoSFi3/Bxes1cSd0ubYUvQzC+6fGlwbM=";
+      };
       upowerFix =
         rev: hash:
         pkgs.fetchpatch2 {
@@ -99,19 +91,14 @@
           auroraPkgs = minimal.pkgs;
           auroraSpeakerPkgs = speakerPkgs;
         })
-        { options.speakerTest = lib.mkOption { default = null; }; }
+        { options.speakerTest = lib.mkOption { default = false; }; }
       ];
 
-      specialisation = lib.mapAttrs' (
-        name: _:
-        lib.nameValuePair "speaker-${name}" {
-          configuration = {
-            speakerTest = name;
-            boot.loader.systemd-boot.sortKey = "a-speaker-${name}";
-            systemd.user.services.speakerguardd-v2-ready.enable = name != "main";
-          };
-        }
-      ) speakerSrcs;
+      specialisation.speaker-fixes.configuration = {
+        speakerTest = true;
+        boot.loader.systemd-boot.sortKey = "a-speaker-fixes";
+        systemd.user.services.speakerguardd-v2-ready.enable = false;
+      };
 
       aurora.hardware.substituter.enable = false;
 
@@ -185,6 +172,44 @@
           };
         };
       };
+
+      # Swapped into the finished niri, so niri itself does not compile here.
+      programs.niri.package = lib.mkForce (
+        self.packages.aarch64-linux.niri.wrap {
+          package = lib.mkForce (
+            pkgs.replaceDirectDependencies {
+              drv = pkgs.niri;
+              replacements = [
+                {
+                  oldDependency = lib.getLib pkgs.libinput;
+                  newDependency = lib.getLib (
+                    pkgs.libinput.overrideAttrs (old: rec {
+                      # 1.33.0 aborts niri when a palm lifts to a hover. Drop version and src once nixpkgs has 1.33.1.
+                      version = "1.33.1";
+                      src = pkgs.fetchFromGitLab {
+                        domain = "gitlab.freedesktop.org";
+                        owner = "libinput";
+                        repo = "libinput";
+                        rev = version;
+                        hash = "sha256-LwAxnx+/nnWavsEXnmYxHkxHukm/wvupmS5enK2ShaA=";
+                      };
+                      postPatch = ''
+                        ${old.postPatch or ""}
+                        for p in ${auroraTrackpad}/packages/libinput/0*.patch; do
+                          patch -p1 --fuzz=0 < "$p"
+                        done
+                      '';
+                    })
+                  );
+                }
+              ];
+            }
+            // {
+              inherit (pkgs.niri) meta version;
+            }
+          );
+        }
+      );
 
       # Aurora's build lets Firefox use the video decoder; the wrapper keeps our policies.
       nixpkgs.overlays = [
