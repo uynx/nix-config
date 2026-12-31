@@ -6,6 +6,7 @@ _: {
         configurationLimit = 10;
       };
       initrd.luks.devices.cryptroot.allowDiscards = true;
+      kernel.sysctl."kernel.panic" = 10;
 
       kernelParams = [
         "zswap.enabled=1"
