@@ -67,7 +67,16 @@ in
               "vm.dirty_writeback_centisecs" = lib.mkForce 1500;
             };
           };
-          environment.systemPackages = [ pkgs.sbctl ];
+          environment.systemPackages = [
+            pkgs.sbctl
+            # systemd's own reboot has left this laptop powered on but dead, so this sends what KDE's Restart button sends; never fall back to systemd's.
+            (lib.hiPrio (
+              pkgs.writeShellScriptBin "reboot" ''
+                [ "$(id -u)" = 0 ] && set -- -M ${user}@ || set --
+                exec ${pkgs.systemd}/bin/busctl --user "$@" call org.kde.Shutdown /Shutdown org.kde.Shutdown logoutAndReboot
+              ''
+            ))
+          ];
           systemd.services.status-leds = {
             description = "Hold the disk and battery LEDs dark and the fans off, with the CPU as fast as its heat allows";
             wantedBy = [ "multi-user.target" ];
@@ -147,6 +156,12 @@ in
               '';
             in
             {
+              shellHooks.rebPreBoot = lib.mkAfter ''
+                reboot; and return 0
+                echo "The desktop did not accept the restart. Click Restart in its menu; do not run systemctl reboot, which hangs this laptop."
+                return 1
+              '';
+
               home = {
                 file = {
                   "Desktop/Kalshi Dashboard.desktop" = {
