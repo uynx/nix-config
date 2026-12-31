@@ -9,11 +9,6 @@
       url = "github:aurora-silicon/nixos-aurora/channel-testing";
       inputs.nuschtos-search.follows = "";
     };
-    # The head of aurora-silicon/nixos-aurora#781, for its test. Remove after it merges.
-    nixos-aurora-781 = {
-      url = "github:aurora-silicon/nixos-aurora/9e4f87bc5d0faac92098da9494dd0d7a08fbbb3a";
-      inputs.nuschtos-search.follows = "";
-    };
     home-manager = {
       url = "https://flakehub.com/f/nix-community/home-manager/0.1.*";
       inputs.nixpkgs.follows = "nixpkgs";

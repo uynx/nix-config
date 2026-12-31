@@ -29,51 +29,9 @@
       };
       esp = config.boot.loader.efi.efiSysMountPoint;
       autoBrightness = "${config.users.users.${self.lib.user.name}.home}/.config/aurora-display-lightrc";
-      # speakerguardd builds with the AID8 row, for aurora-silicon/speakerguardd#519. Remove after the tests.
-      speakerRow = pkgs.fetchpatch2 {
-        url = "https://github.com/uynx/speakerguardd/commit/e119622b7179dea95348bbefbe55eb21d7dcd53f.patch?full_index=1";
-        hash = "sha256-85N3CEvwzEtOI7MlCpYiOCihIdikGIeqanAy4cX2Myg=";
-      };
-      speakerMain = pkgs.fetchFromGitHub {
-        owner = "aurora-silicon";
-        repo = "speakerguardd";
-        rev = "93d299809411edda74c76d540610239d934529fc";
-        hash = "sha256-Fuu+7JOOSfcr7oNHj/vNEfNoiI8RAf7VRpWQbd/ajxA=";
-      };
-      speakerFixes = pkgs.applyPatches {
-        src = speakerMain;
-        patches = [
-          speakerRow
-          ./speaker-mic.patch
-          ./speaker-guard.patch
-        ];
-      };
-      testPipewire = {
-        aurora-pipewire =
-          inputs.nixos-aurora-781.nixosConfigurations.aurora-minimal.config.services.pipewire.package;
-      };
       speakerPkgs = minimal.pkgs.extend (
-        final: prev:
-        {
+        final: _: {
           alsa-utils = final.aurora-alsa-utils;
-        }
-        // testPipewire
-        // lib.optionalAttrs config.speakerTest {
-          speakerguardd-v2 = prev.speakerguardd-v2.overrideAttrs (old: {
-            src = speakerFixes;
-            # Main has no wait-for-desktop unit and no real-time limit files.
-            postInstall =
-              lib.concatMapStringsSep "\n"
-                (
-                  l: if lib.hasInfix "50-speakerguardd-rt.conf" l || lib.hasInfix "v2-ready.service" l then ":" else l
-                )
-                (
-                  lib.splitString "\n" (lib.replaceStrings [ " speakerguardd-ready.service" ] [ "" ] old.postInstall)
-                );
-          });
-          aurora-speaker-upgrade = prev.aurora-speaker-upgrade.overrideAttrs {
-            src = speakerFixes;
-          };
         }
       );
       auroraTrackpad = pkgs.fetchFromGitHub {
@@ -93,17 +51,10 @@
     {
       imports = [
         (import "${aurora}/modules/hardware.nix" {
-          auroraPkgs = minimal.pkgs // testPipewire;
+          auroraPkgs = minimal.pkgs;
           auroraSpeakerPkgs = speakerPkgs;
         })
-        { options.speakerTest = lib.mkOption { default = false; }; }
       ];
-
-      specialisation.speaker-fixes.configuration = {
-        speakerTest = true;
-        boot.loader.systemd-boot.sortKey = "a-speaker-fixes";
-        systemd.user.services.speakerguardd-v2-ready.enable = false;
-      };
 
       aurora.hardware.substituter.enable = false;
 
