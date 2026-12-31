@@ -94,6 +94,15 @@ check "committed work that clashes with upstream exits 1, names the file, and le
     '[ "$code" -eq 1 ] && has "a: CONFLICT, your commits clash with upstream in: f" && [ "$(head_of "$work/me/a")" = "$mine" ] && [ -z "$(git -C "$work/me/a" status --porcelain)" ] && [ ! -d "$work/me/a/.git/rebase-merge" ] && [ "$(remote_main a)" = "$main_before" ]'
 
 fresh a
+other_pushes a f "$(printf 'one\nSAME\nthree')"
+commit_in "$work/me/a" f "$(printf 'one\nME\nthree')"
+commit_in "$work/me/a" f "$(printf 'one\nSAME\nthree')"
+printf 'edit\n' >"$work/me/a/new.txt"
+run "$work/me/a"
+check "local commits that end at upstream's exact content are dropped, not reported as a conflict" \
+    '[ "$code" -eq 0 ] && has "a: pulled 1; 1 uncommitted file" && ! has "pushed" && [ "$(head_of "$work/me/a")" = "$(remote_main a)" ] && [ "$(cat "$work/me/a/new.txt")" = edit ]'
+
+fresh a
 printf 'one\nME\nthree\n' >"$work/me/a/f"
 printf 'one\nBRANDON\nthree\n' >"$work/other/a/f"
 git -C "$work/other/a" commit -q -am "other edits f"

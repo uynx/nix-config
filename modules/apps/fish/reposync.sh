@@ -10,6 +10,11 @@ sync_one() {
   err=$(g fetch -q origin 2>&1) || { echo "$name: fetch failed, skipped: ${err%%$'\n'*}"; return; }
   read -r ahead behind < <(g rev-list --left-right --count HEAD...origin/main)
 
+  if [ "$behind" -gt 0 ] && [ "$ahead" -gt 0 ] && g diff --quiet HEAD origin/main; then
+    g reset -q --soft origin/main
+    ahead=0
+  fi
+
   if [ "$behind" -gt 0 ]; then
     if ! g rebase -q --autostash origin/main >/dev/null 2>&1; then
       files=$(g diff --name-only --diff-filter=U | paste -sd' ' -)
