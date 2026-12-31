@@ -13,7 +13,7 @@
       wallpaper = plasmaWallpaper;
       watchdog = pkgs.writeShellScript "plasmashell-watchdog" ''
         set -eu
-        if ${pkgs.coreutils}/bin/timeout 5s ${pkgs.systemd}/bin/busctl --user \
+        if ${pkgs.coreutils}/bin/timeout 60s ${pkgs.systemd}/bin/busctl --user --timeout=60 \
           call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '1' \
           >/dev/null 2>&1
         then
