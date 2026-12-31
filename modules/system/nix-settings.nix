@@ -7,9 +7,13 @@
 
     # Builds at full weight starved x86's traders of memory until it dropped off the network.
     systemd.services.nix-daemon.serviceConfig = {
+      Slice = "builds.slice";
+      MemoryHigh = "50%";
+    };
+    # A weight counts only against siblings: inside system.slice builds could still take half the CPU from user.slice.
+    systemd.slices.builds.sliceConfig = {
       CPUWeight = 20;
       IOWeight = 20;
-      MemoryHigh = "50%";
     };
 
     nixpkgs.config.allowUnfree = true;
