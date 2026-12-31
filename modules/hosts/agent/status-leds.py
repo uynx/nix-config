@@ -18,6 +18,16 @@ ON_AT, OFF_AT = 85, 70
 def fan_off(was_off, temp):
     return temp < ON_AT if was_off else temp <= OFF_AT
 
+# With the fans off, full speed takes a loaded CPU to 84°C in 7 s, so the speed cap follows the heat.
+SPEED_CAP = "/sys/devices/system/cpu/intel_pstate/max_perf_pct"
+
+
+def next_cap(cap, temp):
+    if temp >= 82:
+        return min(cap, 40)
+    return max(25, cap - 5) if temp >= 79 else min(100, cap + 5) if temp <= 74 else cap
+
+
 port = os.open("/dev/port", os.O_RDWR)
 
 
@@ -43,12 +53,19 @@ reg, mask = BATTERY_LED
 held = None
 for i, v in enumerate(GPU_SPEEDS):
     ec_wr(GPU_CURVE + i, v)
+cap, tick = 40, 0
 while True:
-    want = fan_off(held is not False, ec_rd(CPU_TEMP))
-    if want != held:
-        for i, v in enumerate(FAN_OFF if want else FAN_CURVE):
-            ec_wr(CPU_CURVE + i, v)
-        held = want
+    if tick % 5 == 0:
+        temp = ec_rd(CPU_TEMP)
+        cap = next_cap(cap, temp)
+        with open(SPEED_CAP, "w") as f:
+            f.write(str(cap))
+        want = fan_off(held is not False, temp)
+        if want != held:
+            for i, v in enumerate(FAN_OFF if want else FAN_CURVE):
+                ec_wr(CPU_CURVE + i, v)
+            held = want
+    tick += 1
     if struct.unpack_from("<I", pad, off)[0] == native:
         struct.pack_into("<I", pad, off, dark)
     v = ec_rd(reg)
