@@ -11,7 +11,7 @@ SATA_LED = (0xFDAE0000, 0x5C0, 0x84000600, 0x84000201)
 # The CPU fan's bearing is loud, so its curve is zeroed below ON_AT and restored until the CPU cools to OFF_AT.
 CPU_TEMP, CPU_CURVE, GPU_CURVE = 0xF468, 0xF472, 0xF48A
 FAN_CURVE, FAN_OFF = [30, 45, 54, 64, 70, 75, 85], [0] * 7
-GPU_SPEEDS = [30, 30, 30, 30, 45, 70, 85]
+GPU_SPEEDS = [0, 0, 0, 0, 0, 80, 85]
 ON_AT, OFF_AT = 85, 70
 
 

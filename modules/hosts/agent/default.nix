@@ -69,7 +69,7 @@ in
           };
           environment.systemPackages = [ pkgs.sbctl ];
           systemd.services.status-leds = {
-            description = "Hold the disk and battery LEDs dark, the GPU fan on and the CPU fan off below 85°C";
+            description = "Hold the disk and battery LEDs dark and the fans off until the laptop is hot";
             wantedBy = [ "multi-user.target" ];
             serviceConfig = {
               ExecStart = "${pkgs.python3}/bin/python3 -I ${./status-leds.py}";
@@ -123,7 +123,7 @@ in
           systemd.tmpfiles.rules = [
             "w /sys/devices/system/cpu/intel_pstate/no_turbo - - - - 1"
             # Keeps the CPU cool enough for status-leds to hold the fan off.
-            "w /sys/devices/system/cpu/intel_pstate/max_perf_pct - - - - 50"
+            "w /sys/devices/system/cpu/intel_pstate/max_perf_pct - - - - 40"
           ];
           systemd.sleep.settings.Sleep.AllowSuspend = false;
           services.logind.settings.Login.HandleLidSwitch = "ignore";
