@@ -97,6 +97,8 @@
           };
       }
       {
+        security.sudo.wheelNeedsPassword = false;
+
         # Inside the box root's files look unowned, and ssh then refuses these two includes.
         programs.ssh.systemd-ssh-proxy.enable = false;
         virtualisation.libvirtd.sshProxy = false;

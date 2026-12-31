@@ -29,6 +29,7 @@
         name = "agent-box-shims";
         paths = [
           (pkgs.writeShellScriptBin "secretspec" ''exec ${lib.getExe outsideBox} secretspec "$@"'')
+          (pkgs.writeShellScriptBin "sudo" ''exec ${lib.getExe outsideBox} /run/wrappers/bin/sudo "$@"'')
           (pkgs.writeShellScriptBin "xdg-open" ''
             exec ${pkgs.systemd}/bin/systemd-run --user --quiet --collect -p KillMode=process -- ${pkgs.xdg-utils}/bin/xdg-open "$@"
           '')
