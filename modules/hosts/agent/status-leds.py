@@ -24,8 +24,8 @@ SPEED_CAP = "/sys/devices/system/cpu/intel_pstate/max_perf_pct"
 
 def next_cap(cap, temp):
     if temp >= 82:
-        return min(cap, 40)
-    return max(25, cap - 5) if temp >= 79 else min(100, cap + 5) if temp <= 74 else cap
+        return 60
+    return max(60, cap - 5) if temp >= 79 else min(100, cap + 5) if temp <= 74 else cap
 
 
 port = os.open("/dev/port", os.O_RDWR)
@@ -53,7 +53,7 @@ reg, mask = BATTERY_LED
 held = None
 for i, v in enumerate(GPU_SPEEDS):
     ec_wr(GPU_CURVE + i, v)
-cap, tick = 40, 0
+cap, tick = 60, 0
 while True:
     if tick % 5 == 0:
         temp = ec_rd(CPU_TEMP)
