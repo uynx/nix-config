@@ -12,3 +12,6 @@ left = "exec auto-brightness"
 # Auto-detection picks the storage chip's sensor on this Mac.
 [system.monitor]
 cpu_temp_sensor_path = "/run/macsmc-hwmon/temp9_input"
+
+[idle.behavior.screen-off]
+enabled = false
