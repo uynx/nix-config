@@ -466,7 +466,7 @@ let
 in
 {
   flake.nixosModules.siteBlock =
-    { config, lib, pkgs, ... }:
+    { config, lib, pkgs, modulesPath, ... }:
     let
       b = build pkgs;
     in
@@ -476,6 +476,11 @@ in
       # /etc/hosts holds while the VPN's resolver replaces dnscrypt.
       networking.hostFiles = [ "${pkgs.stevenblack-blocklist.porn}/hosts" ];
       networking.extraHosts = lib.concatMapStringsSep "\n" (d: "0.0.0.0 ${d} www.${d}") (proxies ++ streaming);
+      # nsncd caches nothing, so every lookup would read the whole block list again.
+      services.nscd = {
+        enableNsncd = false;
+        config = builtins.readFile "${modulesPath}/services/system/nscd.conf" + "positive-time-to-live hosts 60\n";
+      };
 
       assertions = [
         {
