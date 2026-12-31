@@ -16,23 +16,23 @@
     }
   },
   "grok": {
-    "version": "1.0.121",
+    "version": "1.0.122",
     "hash": {
-      "aarch64-linux": "sha256-un1JnQxfrV8dR0dANVPAfxYXVyEzeZoQyEiJbRO+WVs=",
-      "x86_64-linux": "sha256-tIoDwKYiFQkeIIjqp8S7PXfOVra2UJ0tMI7bk2qDk3Q=",
-      "aarch64-darwin": "sha256-tNbFemWpjoOYgrdIfpxLraKatvOinf5okYDIpeITABA="
+      "aarch64-linux": "sha256-LFfYmOdLn7RijtaMrhl8jXv3kUFPOz5UG7CC9FQWcpY=",
+      "x86_64-linux": "sha256-oTz3iSVWK/2YUX8nJnXXNfaIG0mDykCGK8id7o+eh/M=",
+      "aarch64-darwin": "sha256-CoGaiBjQ+hfDu6hh63M+TZKZhzCvLHhr2eYWvYUB/Tk="
     }
   },
   "antigravity-cli": {
-    "version": "1.6.4-4620199824064512",
+    "version": "1.6.7-6098544143237120",
     "hash": {
-      "aarch64-darwin": "sha512:e250fdfbb7203499e66f1516668378a42695ce4500808cfc2bed571579c0f567d66fd7918c60782021685642cf4ac1ccb371f8785e5b3c69b6ea97b6b43c31e9"
+      "aarch64-darwin": "sha512:09abca1355013b26cc7a711bd058c5a21318e4ba1a2f29dcef569bb3901e576088f3bcdcc30a0d680e43ce419aad9db336d89226582b897930c570ea68a75852"
     }
   },
   "opencode": {
-    "version": "2.6.7",
+    "version": "2.7.0",
     "hash": {
-      "aarch64-darwin": "sha256:d9e33dc8611784f98bfdf290a43fa3cd08c6c3da81e241bea583fe09c728ce51"
+      "aarch64-darwin": "sha256:241b846a3008c6b5ca091f50d9cedcfcebd21b298d51e9b83c451bb2821a055c"
     }
   },
   "t3-code": {
