@@ -193,11 +193,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797949780,
-        "narHash": "sha256-XwF3dhY89Ztg4EbR8qpMmMKSh+DkQxdv7xvbB/QtM/w=",
+        "lastModified": 1798698284,
+        "narHash": "sha256-QAeC6HlmUwsCD/99BMtaN+iAP7cKx+dgJThEjwyKbn0=",
         "owner": "nix-community",
         "repo": "disko",
-        "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
+        "rev": "8eca3aab851775a085ffac33064f23d25af1ae5d",
         "type": "github"
       },
       "original": {
@@ -442,12 +442,12 @@
         ]
       },
       "locked": {
-        "lastModified": 1798411770,
-        "narHash": "sha256-Fq6dx5k1qIfEomYQ8AI6b6bGb654LTu9h2vHEw7RZeE=",
-        "rev": "3162f22b2dec3fb49ae04d8b03f50a3cc251f086",
-        "revCount": 7722,
+        "lastModified": 1798734104,
+        "narHash": "sha256-EBfOTNraBMMW7TN1BMB571D4r5aC3E7eRLOfl+CaSck=",
+        "rev": "74d075d0d6b249101f52b7c9c2ad9f3967442931",
+        "revCount": 7746,
         "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/nix-community/home-manager/0.1.7722%2Brev-3162f22b2dec3fb49ae04d8b03f50a3cc251f086/01a2b9b2-d6e6-79a1-b992-29d33afe553f/source.tar.gz"
+        "url": "https://api.flakehub.com/f/pinned/nix-community/home-manager/0.1.7746%2Brev-74d075d0d6b249101f52b7c9c2ad9f3967442931/01a2cd2b-ffed-7240-9fc0-c634ccb4ebcf/source.tar.gz"
       },
       "original": {
         "type": "tarball",
@@ -638,11 +638,11 @@
         "nuschtos-search": []
       },
       "locked": {
-        "lastModified": 1798442417,
-        "narHash": "sha256-mMKdpHKyhkH4qLqsoeodwVHhtf+nXbnlvhLKXMcje1A=",
+        "lastModified": 1798515299,
+        "narHash": "sha256-3PvsdVDz9a4db3xDSUa4E8o0Qukj1XkzYjBmcvJx9DY=",
         "owner": "aurora-silicon",
         "repo": "nixos-aurora",
-        "rev": "4a05d90e867741d115133961f9083e7c68670432",
+        "rev": "dca4b06b41b67e2b4e531fac464476a0535f8874",
         "type": "github"
       },
       "original": {
@@ -860,12 +860,12 @@
     },
     "nixpkgs_8": {
       "locked": {
-        "lastModified": 1797460341,
-        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
-        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
-        "revCount": 1143916,
+        "lastModified": 1798585937,
+        "narHash": "sha256-cFFBlN1oB3vUYCTO5xXnLITRXejvLt/Nu7qx63hJFRs=",
+        "rev": "0a961f2ba865a8881a7689536f72d7a37a9b0c9b",
+        "revCount": 1155246,
         "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/NixOS/nixpkgs/0.1.1143916%2Brev-23bf3288d87fd6d46b0f2ef6e7050b770839f5d6/01a284ac-09ed-7462-8af0-848672a72ec4/source.tar.gz"
+        "url": "https://api.flakehub.com/f/pinned/NixOS/nixpkgs/0.1.1155246%2Brev-0a961f2ba865a8881a7689536f72d7a37a9b0c9b/01a2c744-7a73-70a0-bdcd-09198507a8f4/source.tar.gz"
       },
       "original": {
         "type": "tarball",
@@ -920,11 +920,11 @@
         "rust-overlay": "rust-overlay_2"
       },
       "locked": {
-        "lastModified": 1797453112,
-        "narHash": "sha256-bLbEWQPvdeFzzaONFW3XRsdXzEZUyS/L8Q4glEnEjmM=",
+        "lastModified": 1798509147,
+        "narHash": "sha256-N6C28Noy5G4QLe2Ebe12rsEf6bA77Dq7PK1vr1pahk4=",
         "owner": "Sovereign-Engineering",
         "repo": "obscuravpn-client",
-        "rev": "5b695de4782feb590401efa6123b5dc182064ce5",
+        "rev": "a71099da78d69b278b02559b956ffbd8a1e1a9b6",
         "type": "github"
       },
       "original": {
@@ -944,11 +944,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798036746,
-        "narHash": "sha256-+uMTVuVY8NIPB02d3SivKJNSE0fLR2Wa3NGCPY0yb2w=",
+        "lastModified": 1798207524,
+        "narHash": "sha256-sDN1cEb5EVRVXuukqq+AOC7nWeQVYoLX+P6omqUfjT8=",
         "owner": "karinushka",
         "repo": "paneru",
-        "rev": "8fd2e66a4570c4e55ce230a5abda948dac57a912",
+        "rev": "9eb3a19f59c9cf9ed329c8a324d30633b0d35253",
         "type": "github"
       },
       "original": {
@@ -1170,11 +1170,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798166264,
-        "narHash": "sha256-bdUSluiFW641w+kz+KPA7kbCQJuRvoRh4zcdx2WLr+4=",
+        "lastModified": 1798693279,
+        "narHash": "sha256-iQcUYsNuF3mT8VbXNl1j4ZkbWvcxYzHEzHy0FPS07rU=",
         "owner": "BirdeeHub",
         "repo": "nix-wrapper-modules",
-        "rev": "7689a824420d36f24e1c1c444951486f3cbd14ef",
+        "rev": "8bc916c2bda85649f10ea5eb27b718bd44b6f736",
         "type": "github"
       },
       "original": {
