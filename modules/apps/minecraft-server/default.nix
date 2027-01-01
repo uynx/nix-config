@@ -31,6 +31,7 @@
         recursiveHash = true;
         postFetch = "install -Dm755 $downloadedFile $out/bin/playitd";
       };
+      serverPort = "25564";
       # PrivateUsers also blocks reading the home folder through /proc/<pid>/root of other processes.
       isolated = {
         ProtectHome = "tmpfs";
@@ -68,10 +69,29 @@
       };
 
       home-manager.users.${self.lib.user.name}.systemd.user = {
-        sockets.minecraft-server.Socket = {
-          ListenFIFO = "%t/minecraft-server.stdin";
-          SocketMode = "0600";
-          RemoveOnStop = true;
+        sockets.minecraft-server = {
+          Socket = {
+            ListenFIFO = "%t/minecraft-server.stdin";
+            SocketMode = "0600";
+            RemoveOnStop = true;
+          };
+          Install.WantedBy = [ "sockets.target" ];
+        };
+        services.minecraft-doorman = {
+          Unit = {
+            Description = "Wakes the Minecraft server for a player and stops it once empty";
+            BindsTo = [ "minecraft-server.socket" ];
+            After = [ "minecraft-server.socket" ];
+          };
+          Service = isolated // {
+            BindPaths = [ "%t/minecraft-server.stdin" ];
+            # The folder, since the server replaces whitelist.json on every change.
+            BindReadOnlyPaths = [ "%S/minecraft-server" ];
+            ExecStart = "${pkgs.python3}/bin/python3 ${./doorman.py} 25565 ${serverPort} %t/minecraft-server.stdin %S/minecraft-server/whitelist.json 600";
+            Restart = "always";
+            RestartSec = 2;
+          };
+          Install.WantedBy = [ "default.target" ];
         };
         services.minecraft-server = {
           Unit = {
@@ -83,7 +103,7 @@
             StateDirectory = "minecraft-server";
             BindPaths = [ "%S/minecraft-server" ];
             WorkingDirectory = "%S/minecraft-server";
-            ExecStart = "${pkgs.jdk27}/bin/java -Xms1G -Xmx2G -XX:MaxGCPauseMillis=50 -Dfabric.addMods=${mods} -jar ${launcher} nogui";
+            ExecStart = "${pkgs.jdk27}/bin/java -Xms1G -Xmx2G -XX:MaxGCPauseMillis=50 -Dfabric.addMods=${mods} -jar ${launcher} nogui --port ${serverPort}";
             Sockets = "minecraft-server.socket";
             StandardInput = "socket";
             StandardOutput = "journal";
@@ -95,13 +115,12 @@
             CPUWeight = 1000;
             MemorySwapMax = 0;
           };
-          Install.WantedBy = [ "default.target" ];
         };
         services.minecraft-playit = {
           Unit = {
             Description = "playit.gg tunnel to the Minecraft server";
-            PartOf = [ "minecraft-server.service" ];
-            After = [ "minecraft-server.service" ];
+            PartOf = [ "minecraft-doorman.service" ];
+            After = [ "minecraft-doorman.service" ];
             ConditionPathExists = "%S/minecraft-playit/playit.toml";
           };
           Service = isolated // {
@@ -113,7 +132,7 @@
             Restart = "always";
             RestartSec = 5;
           };
-          Install.WantedBy = [ "minecraft-server.service" ];
+          Install.WantedBy = [ "minecraft-doorman.service" ];
         };
       };
     };
