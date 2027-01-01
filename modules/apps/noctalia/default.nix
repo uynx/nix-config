@@ -17,13 +17,8 @@
               unitConfig = {
                 PartOf = [ "lock.target" ];
                 After = [ "lock.target" ];
-                # Noctalia's own lockOnSuspend is off so this locks with the screen already dark, before sleep.
-                Before = [ "sleep.target" ];
               };
-              wantedBy = [
-                "lock.target"
-                "sleep.target"
-              ];
+              wantedBy = [ "lock.target" ];
               serviceConfig = {
                 Type = "oneshot";
                 RemainAfterExit = true;

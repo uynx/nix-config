@@ -41,6 +41,10 @@
           plasmaWallpaper = "${../wallpapers/wallpaper.png}";
           plasmaSnapshotDir = "nix-config/kde-snapshots";
           programs.plasma.workspace.lookAndFeel = "org.kde.breezedark.desktop";
+          programs.plasma.kscreenlocker = {
+            autoLock = false;
+            lockOnResume = false;
+          };
           programs.plasma.powerdevil = lib.genAttrs [ "AC" "battery" "lowBattery" ] (_: {
             autoSuspend.action = "nothing";
             turnOffDisplay.idleTimeout = 180;

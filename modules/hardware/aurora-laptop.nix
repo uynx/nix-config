@@ -43,9 +43,9 @@ _: {
     };
 
     services.logind.settings.Login = {
-      HandleLidSwitch = "lock";
-      HandleLidSwitchExternalPower = "lock";
-      HandlePowerKey = "lock";
+      HandleLidSwitch = "ignore";
+      HandleLidSwitchExternalPower = "ignore";
+      HandlePowerKey = "ignore";
     };
 
     swapDevices = [

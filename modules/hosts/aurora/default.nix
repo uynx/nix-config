@@ -149,6 +149,9 @@
       }
       {
         home-manager.users.${self.lib.user.name} = {
+          programs.plasma.powerdevil = inputs.nixpkgs.lib.genAttrs [ "AC" "battery" "lowBattery" ] (_: {
+            turnOffDisplay.idleTimeout = inputs.nixpkgs.lib.mkForce "never";
+          });
           # Same as niri: this keyboard has no Print key.
           programs.plasma.shortcuts."services/org.kde.spectacle.desktop" = {
             RectangularRegionScreenShot = inputs.nixpkgs.lib.mkForce [

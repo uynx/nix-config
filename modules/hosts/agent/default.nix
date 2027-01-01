@@ -189,11 +189,6 @@ in
                 '';
               };
 
-              programs.plasma.kscreenlocker = {
-                autoLock = false;
-                lockOnResume = false;
-              };
-
               # RustDesk raises KDE's "Remote Control Requested" box on every connect and nobody sits at this machine; the key is sent only once the box is the active window.
               programs.plasma.configFile.kwinrc.Plugins.rdallowEnabled = true;
               xdg.dataFile."kwin/scripts/rdallow/metadata.json".text = builtins.toJSON {
