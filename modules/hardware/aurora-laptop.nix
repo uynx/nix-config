@@ -12,6 +12,7 @@ _: {
         "zswap.enabled=1"
         "zswap.max_pool_percent=25"
         "zswap.shrinker_enabled=1"
+        "systemd.imds=0"
       ];
       kernel.sysctl = {
         "vm.swappiness" = 100;
