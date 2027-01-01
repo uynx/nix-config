@@ -218,6 +218,21 @@
             };
             Install.WantedBy = [ "default.target" ];
           };
+          personal-assistant-prwatch = {
+            Unit = {
+              Description = "Alarm the assistant on each reply to an open pull request";
+              ConditionPathExists = paused;
+            };
+            Service = {
+              Environment = scriptEnvironment;
+              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
+              ExecStart = "${pkgs.bun}/bin/bun ${assistantRoot}/prwatch.ts";
+              Restart = "always";
+              RestartSec = 30;
+              UMask = "0077";
+            };
+            Install.WantedBy = [ "default.target" ];
+          };
           personal-assistant-idle = {
             Unit.Description = "Alarm the assistant when a host idles beside queued work";
             Unit.X-SwitchMethod = "keep-old";
