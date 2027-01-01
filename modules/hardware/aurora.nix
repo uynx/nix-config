@@ -12,6 +12,19 @@
       minimal = aurora.nixosConfigurations.aurora-minimal.extendModules {
         modules = [
           {
+            # Keeps the first boot menu entry in place; drop when the pinned U-Boot has aurora-silicon/u-boot#168.
+            nixpkgs.overlays = lib.mkAfter [
+              (_: prev: {
+                uboot-asahi = prev.uboot-asahi.overrideAttrs (old: {
+                  patches = old.patches ++ [
+                    (prev.fetchpatch2 {
+                      url = "https://github.com/aurora-silicon/u-boot/commit/aa30e4121fa2dc44c077494e1910a3cb41ebc91a.patch?full_index=1";
+                      hash = "sha256-uuUpoAeIIV1jpPHycS+0iNo6AMqtjAdZ/KpWly0MO60=";
+                    })
+                  ];
+                });
+              })
+            ];
             boot = {
               # At the full panel height the greeter's login box never draws.
               m1n1ExtraOptions = "chosen.aurora,show-notch=0";
