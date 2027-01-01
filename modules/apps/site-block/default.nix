@@ -170,6 +170,7 @@ let
     "hianimez.to"
     "aniwatchtv.to"
     "aniwatchtv.ws"
+    "aniwatchtv.ro"
     "zoro.to"
     "9animetv.to"
     "9anime.or.at"
