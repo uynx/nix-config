@@ -66,6 +66,7 @@
         installPhase = "install -Dm755 imtype $out/bin/imtype";
       };
       port = "8765";
+      modelPort = "8766";
       desktopItem = pkgs.makeDesktopItem {
         name = "dictate";
         desktopName = "Dictation";
@@ -76,17 +77,42 @@
       };
     in
     {
-      systemd.user.services.phonon = {
-        Unit.Description = "Phonon-2 speech server for dictate";
-        Service = {
-          ExecStart = "${
-            pkgs.python3.withPackages (_: [ fermion ])
-          }/bin/fermion serve ${phononModel}/model_phonon2_c4c_int6 --host 127.0.0.1 --port ${port} --served-model-name phonon-2";
-          Environment = "HF_HUB_OFFLINE=1";
-          Restart = "on-failure";
-          MemoryMax = "2G";
+      systemd.user = {
+        sockets.phonon-proxy = {
+          Unit.Description = "Port dictate sends speech to";
+          Socket.ListenStream = "127.0.0.1:${port}";
+          Install.WantedBy = [ "sockets.target" ];
         };
-        Install.WantedBy = [ "default.target" ];
+
+        services = {
+          phonon-proxy = {
+            Unit = {
+              Description = "Runs Phonon-2 while dictate is in use";
+              Requires = [ "phonon.service" ];
+              After = [ "phonon.service" ];
+            };
+            Service = {
+              Type = "notify";
+              ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:${modelPort}";
+            };
+          };
+
+          phonon = {
+            Unit = {
+              Description = "Phonon-2 speech server for dictate";
+              StopWhenUnneeded = true;
+            };
+            Service = {
+              ExecStart = "${
+                pkgs.python3.withPackages (_: [ fermion ])
+              }/bin/fermion serve ${phononModel}/model_phonon2_c4c_int6 --host 127.0.0.1 --port ${modelPort} --served-model-name phonon-2";
+              # The proxy drops speech that reaches it before the model listens.
+              ExecStartPost = "${pkgs.curl}/bin/curl -s -o /dev/null --retry 120 --retry-connrefused --retry-delay 1 http://127.0.0.1:${modelPort}/";
+              Environment = "HF_HUB_OFFLINE=1";
+              MemoryMax = "2G";
+            };
+          };
+        };
       };
 
       shellHooks.update = [ "update-phonon" ];
@@ -111,6 +137,7 @@
             python3
             util-linux
             coreutils
+            systemd
           ];
           text = ''
             pidfile=/tmp/whisper-dictate.pid
@@ -127,6 +154,7 @@
               fi
               rm -f "$pidfile"
             fi
+            systemctl --user start --no-block phonon-proxy.service
             setsid flock -n /tmp/whisper-dictate.lock python3 ${./dictate_stream.py} </dev/null >/dev/null 2>&1 &
           '';
         })
