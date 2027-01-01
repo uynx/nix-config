@@ -10,6 +10,8 @@
 
         systemd = {
           packages = [ pkgs.systemd-lock-handler ];
+          # The package's sleep.target requires lock.target, which would lock the screen on every wake.
+          user.targets.sleep.enable = false;
           user.services = {
             systemd-lock-handler.wantedBy = [ "default.target" ];
 
