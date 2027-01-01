@@ -59,11 +59,16 @@ class Doorman(unittest.TestCase):
         threading.Thread(target=self.echo, args=(self.server,), daemon=True).start()
 
     def echo(self, server):
+        # The real server opens its port before its world and drops whoever connects in between.
+        ready = time.time() + 0.7
         while True:
             try:
                 c, _ = server.accept()
             except OSError:
                 return
+            if time.time() < ready:
+                c.close()
+                continue
             threading.Thread(target=lambda c=c: [c.sendall(b"S" + d) for d in iter(lambda: c.recv(4096), b"")], daemon=True).start()
 
     def dial(self, data):
@@ -77,6 +82,12 @@ class Doorman(unittest.TestCase):
         c.sendall(data)
         return c
 
+    def read(self, c, size):
+        got = b""
+        while len(got) < size and (data := c.recv(4096)):
+            got += data
+        return got
+
     def until(self, check, seconds):
         end = time.time() + seconds
         while time.time() < end:
@@ -88,8 +99,8 @@ class Doorman(unittest.TestCase):
     def test_a_ping_is_answered_without_waking_the_server(self):
         c = self.dial(handshake(1) + packet(0) + packet(1, b"12345678"))
         got = b""
-        while not got.endswith(b"12345678"):
-            got += c.recv(4096)
+        while not got.endswith(b"12345678") and (data := c.recv(4096)):
+            got += data
         self.assertIn(b"Asleep", got)
         self.assertIn(b'"protocol": 904', got)
         self.assertEqual(self.typed, [])
@@ -102,10 +113,7 @@ class Doorman(unittest.TestCase):
     def test_a_player_wakes_the_server_and_it_gets_every_byte_they_sent(self):
         sent = handshake(2) + login("uynx")
         c = self.dial(sent)
-        got = b""
-        while len(got) < len(sent) + 1:
-            got += c.recv(4096)
-        self.assertEqual(got, b"S" + sent)
+        self.assertEqual(self.read(c, len(sent) + 1), b"S" + sent)
         c.sendall(b"hello")
         self.assertEqual(c.recv(4096), b"Shello")
 

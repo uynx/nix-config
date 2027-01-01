@@ -93,15 +93,30 @@ class Doorman:
         with open(self.console, "w") as f:
             f.write(line + "\n")
 
-    async def connect(self, seconds=0):
-        until = time.monotonic() + seconds
-        while True:
-            try:
-                return await asyncio.open_connection("127.0.0.1", self.server_port)
-            except OSError:
-                if time.monotonic() >= until:
-                    return None
-                await asyncio.sleep(0.25)
+    async def connect(self):
+        try:
+            return await asyncio.open_connection("127.0.0.1", self.server_port)
+        except OSError:
+            return None
+
+    async def wake(self):
+        """The server drops whoever connects before its world is up, so ping it until it answers."""
+        self.type("list")
+        try:
+            async with asyncio.timeout(START):
+                while True:
+                    if server := await self.connect():
+                        server[1].write(packet(0, varint(0) + string("localhost") + bytes(2) + varint(STATUS)) + packet(0))
+                        try:
+                            answered = await server[0].read(1)
+                        except OSError:
+                            answered = b""
+                        server[1].close()
+                        if answered:
+                            return await self.connect()
+                    await asyncio.sleep(0.25)
+        except TimeoutError:
+            return None
 
     async def serve(self, reader, writer):
         try:
@@ -119,8 +134,7 @@ class Doorman:
                 if not whitelisted(self.whitelist, name):
                     return await self.refuse(writer, "You are not whitelisted on this server.")
                 print("waking the server for", name, flush=True)
-                self.type("list")
-                server = await self.connect(START)
+                server = await self.wake()
                 if not server:
                     return await self.refuse(writer, "The server is still starting. Join again in a moment.")
             self.players += 1
