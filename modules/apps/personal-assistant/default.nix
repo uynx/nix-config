@@ -5,7 +5,12 @@
     let
       assistantRoot = self.lib.pm.assistant;
       stateRoot = "${self.lib.user.home}/.local/state/personal-assistant";
-      engine = import ./_engine.nix { root = assistantRoot; };
+      engineFiles = import ./_engine.nix { root = assistantRoot; };
+      # Bundling fails the rebuild on code that could not start.
+      engine = pkgs.runCommand "assistant-engine-checked" { nativeBuildInputs = [ pkgs.bun ]; } ''
+        HOME="$TMPDIR" bun build --target=bun --outdir="$TMPDIR/out" ${engineFiles}/*.ts
+        ln -s ${engineFiles} "$out"
+      '';
       simplex = pkgs.callPackage ./_simplex-cli.nix { };
       chromiumPolicy = config.environment.etc."chromium/policies/managed/site-block.json".source;
       subletPolicy = pkgs.runCommand "assistant-sublet-chromium-policy.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
