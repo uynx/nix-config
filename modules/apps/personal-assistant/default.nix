@@ -40,6 +40,26 @@
         }:$PATH"
         exec ${pkgs.python3}/bin/python3 "${assistantRoot}/chatsearch.py" "$@"
       '';
+      promptJob =
+        {
+          name,
+          prompt,
+          description,
+          timeout,
+          extra ? [ ],
+        }:
+        {
+          Unit.Description = description;
+          Unit.X-SwitchMethod = "keep-old";
+          Service = {
+            Type = "oneshot";
+            WorkingDirectory = "${assistantRoot}";
+            Environment = environment ++ extra;
+            EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
+            TimeoutStartSec = timeout;
+            ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-${name}.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/${prompt}.md)\" >> %h/.local/state/personal-assistant/${prompt}.log 2>&1'";
+          };
+        };
     in
     {
       imports = [ ./_vpn.nix ];
@@ -147,32 +167,31 @@
               ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-chatindex.lock ${chatSearch}/bin/chat-search refresh aurora.lan x86.lan";
             };
           };
-          personal-assistant-weeklyreview = {
-            Unit.Description = "Find requests Brandon repeated this week and text him at most three automations to approve";
-            Unit.X-SwitchMethod = "keep-old";
-            Service = {
-              Type = "oneshot";
-              WorkingDirectory = "${assistantRoot}";
-              Environment = environment;
-              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
-              TimeoutStartSec = "60min";
-              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-weeklyreview.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/weekly-review.md)\" >> %h/.local/state/personal-assistant/weekly-review.log 2>&1'";
-            };
+          personal-assistant-weeklyreview = promptJob {
+            name = "weeklyreview";
+            prompt = "weekly-review";
+            description = "Find requests Brandon repeated this week and text him at most three automations to approve";
+            timeout = "60min";
           };
-          personal-assistant-familyparity = {
-            Unit.Description = "Move the week's useful setup changes to the family repos";
-            Unit.X-SwitchMethod = "keep-old";
-            Service = {
-              Type = "oneshot";
-              WorkingDirectory = "${assistantRoot}";
-              Environment = environment ++ [
-                "ONCE_WAIT_HOURS=7"
-                "ONCE_ALARM=personal-assistant-familyparity"
-              ];
-              EnvironmentFile = "-%h/.config/personal-assistant/runtime.env";
-              TimeoutStartSec = "10h";
-              ExecStart = "${pkgs.util-linux}/bin/flock -n -E 0 %t/assistant-familyparity.lock ${pkgs.dash}/bin/dash -c 'exec ${pkgs.bun}/bin/bun ${assistantRoot}/once.ts --dangerously-skip-permissions --model opus \"$(cat ${assistantRoot}/family-parity.md)\" >> %h/.local/state/personal-assistant/family-parity.log 2>&1'";
-            };
+          personal-assistant-familyparity = promptJob {
+            name = "familyparity";
+            prompt = "family-parity";
+            description = "Move the week's useful setup changes to the family repos";
+            timeout = "10h";
+            extra = [
+              "ONCE_WAIT_HOURS=7"
+              "ONCE_ALARM=personal-assistant-familyparity"
+            ];
+          };
+          personal-assistant-tradingreview = promptJob {
+            name = "tradingreview";
+            prompt = "trading-review";
+            description = "Check whether the real Kalshi money should trade anything new";
+            timeout = "10h";
+            extra = [
+              "ONCE_WAIT_HOURS=7"
+              "ONCE_ALARM=personal-assistant-tradingreview"
+            ];
           };
           personal-assistant-rundown = {
             Unit.Description = "Text Brandon the morning rundown: money, overnight queue, Rust port, downloads, what is due";
@@ -346,6 +365,15 @@
             Unit.Description = "Weekly family parity pass, Saturday 9 AM Eastern";
             Timer = {
               OnCalendar = "Sat *-*-* 09:00:00 America/New_York";
+              Persistent = true;
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
+          personal-assistant-tradingreview = {
+            Unit.ConditionPathExists = paused;
+            Unit.Description = "Weekly real-money trading review, Monday 9 AM Eastern";
+            Timer = {
+              OnCalendar = "Mon *-*-* 09:00:00 America/New_York";
               Persistent = true;
             };
             Install.WantedBy = [ "timers.target" ];
